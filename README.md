@@ -1,67 +1,218 @@
-# comfyui-ace-music-studio
+# ComfyUI ACE Music Studio
 
-ComfyUI custom nodes for **ACE Music V1 Flash** audio-to-score, MIDI-to-ABC, and lyric-to-melody alignment — built with a **Rust (`PyO3`) backend** and a thin **Python wrapper**.
+[![Rust](https://img.shields.io/badge/backend-Rust%20%2B%20PyO3%200.30-orange?logo=rust)](https://www.rust-lang.org/)
+[![Python](https://img.shields.io/badge/wrapper-Python%203.10%2B%20(abi3)-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![ComfyUI](https://img.shields.io/badge/ComfyUI-v0.49.0%2B-4fc3f7)](https://github.com/comfyanonymous/ComfyUI)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Status](https://img.shields.io/badge/status-beta%20%2F%20live%20testing-yellow)]()
 
-Designed to sit upstream of [ComfyUI-JanRT-ScoreRoll](https://github.com/JanRTstudio/ComfyUI-JanRT-ScoreRoll) and [ComfyUI-JanRT-Songwriter](https://github.com/JanRTstudio/ComfyUI-JanRT-Songwriter) so you can start from **your own song or vocal recording**, inspect and adjust the extracted score and lyric fit, and then render the finished track with ACE Music Flash (or YuE2).
+**Audio-to-score, MIDI-to-ABC, and lyric-to-melody alignment nodes for [ComfyUI](https://github.com/comfyanonymous/ComfyUI) and ACE Music V1 Flash** — powered by a zero-DSP-dependency **Rust (`PyO3` abi3)** core with a thin **Python** node wrapper.
 
-## Architecture
+Turn your own vocal take or MIDI melody into an editable ABC score (`L:1/32`) with a matching YAML plan, check how well your lyrics fit every melodic phrase before spending GPU time, iterate on flagged lines with an optional local LLM, and hand the verified score straight to **JanRT Score Roll** and **ACE Music V1 Flash** (or **YuE2**).
 
-```text
-AUDIO (vocals / isolated stem) ──► Audio to ABC Score (Rust YIN F0) ──┬──► abc / plan ──► JanRT Score Roll (piano preview & edits) ──► ACE Music / YuE2
-MIDI (.mid from Basic Pitch/DAW) ─► MIDI File to ABC Score (Rust SMF) ─┘         │
-                                                                                  ├──► Score Origin & Structure Report (Rust)
-                                                                                  └──► Lyric-to-Score Fit Checker (Rust DP)
-                                                                                            ├──► mismatch report + annotated lyrics
-                                                                                            └──► llm_rewrite_prompt ──► JanRT Songwriter
-```
+> **Note:** Active beta — Rust DSP, MIDI parsing, ABC compatibility, and Python bridge tests are passing. End-to-end audio generation testing with downloaded checkpoints is next.
 
-- **Rust core (`src/`)** — zero external DSP dependencies (only `pyo3` for Python bindings):
-  - `audio.rs`: linear resample → YIN F0 pitch tracker → median smoothing → note segmentation → IOI BPM & Krumhansl-Schmuckler key estimation.
-  - `midi.rs`: bounds-checked Standard MIDI File (SMF format 0 / 1) parser.
-  - `abc.rs`: ACE-Music-Flash / JanRT ScoreRoll compatible ABC generator (`L:1/32`, `V:Vocal`, `% section`, bar ties) + matching YAML `plan` (`bpm`, `keyscale`, `duration`), plus full ABC parser and phrase segmenter.
-  - `lyrics.rs`: syllable & stress estimator, DP phrase-to-line matcher, mismatch flags (`TOO_MANY_SYLLABLES`, `TOO_FEW_SYLLABLES`, `DENSE_PHRASE`, `OFFBEAT_STRESS`, `SECTION_COUNT_MISMATCH`), and targeted rewrite prompt generator.
-  - `report.rs`: extraction diagnostics, structure report, and JSON note export.
-- **Python wrapper (`nodes.py`, `__init__.py`)** — minimal ComfyUI node interface converting `AUDIO` tensors to mono `float32` and keeping MIDI file paths confined to ComfyUI's `input/` / `output/` directories.
+---
 
-## Nodes (`ACE Music Studio/*`)
+## System Architecture
 
-| Node | Purpose |
-|---|---|
-| **Audio to ABC Score (Rust)** | Converts a vocal/melody `AUDIO` clip to `(abc, plan, seconds, report, notes_json)`. |
-| **MIDI File to ABC Score (Rust)** | Converts a `.mid` file (e.g. from Basic Pitch, MuScriptor, or a DAW) to `(abc, plan, seconds, report, notes_json)`. |
-| **Lyric-to-Score Fit Checker (Rust)** | Checks lyric lines against score phrases and outputs `(report, annotated_lyrics, fit_score, passed, llm_rewrite_prompt)`. |
-| **Score Origin & Structure Report (Rust)** | Summarizes key, BPM, meter, voices, pitch range, and phrase-level target syllable counts. |
+![ComfyUI ACE Music Studio Architecture](docs/images/architecture.svg)
 
-## Build & Install (macOS / Linux)
+Why split Rust and Python?
+- **Rust core (`src/`, compiled to `_ace_music_core.abi3.so`)** handles CPU-intensive DSP, pitch tracking, SMF binary MIDI parsing, ABC quantization/parsing, Krumhansl-Schmuckler key estimation, and dynamic-programming lyric alignment — memory-safe, fast, and free of extra Python DSP dependencies.
+- **Python wrapper (`nodes.py`, `__init__.py`)** handles only ComfyUI graph registration, `AUDIO` tensor downmixing to mono `float32`, and safe MIDI path confinement (`input/` / `output/`).
+- **Upstream ML models stay modular:** For full mixed songs (vocals + drums + instruments), run **Demucs** upstream to isolate vocals and optionally **Basic Pitch / RMVPE** to export a `.mid` file straight into **MIDI File to ABC Score**.
 
-Requires Rust (`rustc`/`cargo`) and Python 3.10+.
+---
+
+## Node Graph & Wiring Structure
+
+![Node Graph and Wiring Diagram](docs/images/node-structure.svg)
+
+*Vector schematic of the included starter workflow [`workflows/ace_audio_to_score_pipeline.json`](workflows/ace_audio_to_score_pipeline.json), showing exact socket names, types, and connections into JanRT Score Roll, JanRT Songwriter, and ComfyUI's native ACE Music V1 Flash nodes.*
+
+---
+
+## Node Reference (`ACE Music Studio/*`)
+
+### 1. `Audio to ABC Score (Rust)` — `AceStudioAudioToScore`
+**Category:** `ACE Music Studio/audio`
+
+Converts a monophonic vocal recording or dry melody `AUDIO` tensor directly into an ACE-Music-Flash / JanRT ScoreRoll compatible ABC score (`L:1/32`, `V:Vocal`, `% verse`/`% chorus` markers, bar-crossing ties `-`) plus a synchronized YAML `plan`.
+
+- **Pipeline inside `src/audio.rs` → `src/abc.rs`:** Linear resample to 16 kHz mono → YIN F0 pitch tracking with parabolic interpolation → adaptive RMS voicing gate → 5-frame median smoothing → hysteresis note segmentation → IOI tempo voting + Krumhansl-Schmuckler key correlation → grid quantization & ABC writer.
+
+| Direction | Socket | Type | Default / Details |
+|---|---|---|---|
+| Input | `audio` | `AUDIO` | Dry vocal stem or monophonic melody (isolate full mixes with Demucs first). |
+| Input | `bpm_override` | `FLOAT` | `0.0` (`0` = auto-estimate BPM; range `40–240`). |
+| Input | `key_override` | `STRING` | `"auto"` (or explicit key such as `"C"`, `"Am"`, `"F#m"`, `"Bb"`). |
+| Input | `quantize_grid` | `COMBO` | `"1/16"` (options: `1/4`, `1/8`, `1/16`, `1/32`). |
+| Input | `min_note_ms` | `FLOAT` | `80.0` (drops pitch blips shorter than this threshold). |
+| Input | `voicing_threshold` | `FLOAT` | `0.15` (YIN CMND threshold; lower = stricter voicing). |
+| Input | `midi_transpose` | `INT` | `0` (`-24` to `+24` semitones). |
+| Input (opt) | `title` | `STRING` | `"Extracted Melody"` (written to ABC `T:` header). |
+| Input (opt) | `section_names` | `STRING` | `"verse,chorus,verse,chorus"` (placed at ≥1-bar rests). |
+| Output | `abc` | `STRING` | Connect to **Score Roll** `abc`, **Lyric Matcher** `abc`, and **Score Report** `abc`. |
+| Output | `plan` | `STRING` | YAML plan (`bpm`, `keyscale`, `duration`, `timesignature`). Connect to **Score Roll** `plan`. |
+| Output | `seconds` | `FLOAT` | Quantized score duration in seconds. |
+| Output | `report` | `STRING` | Method summary, voiced frame %, note range, BPM, key correlation, mean confidence. |
+| Output | `notes_json` | `STRING` | Raw detected notes (`start_s`, `dur_s`, `midi`, `note`, `confidence`). |
+
+---
+
+### 2. `MIDI File to ABC Score (Rust)` — `AceStudioMidiToScore`
+**Category:** `ACE Music Studio/audio`
+
+Alternative input path for `.mid` files exported from **Basic Pitch**, **MuScriptor**, or a DAW. Uses a bounds-checked Standard MIDI File (SMF format 0 / 1) parser in `src/midi.rs` with tempo-map support, running status, meter/key meta-events, and a 16 MiB file-size cap. For safety, Python confines `midi_path` to ComfyUI's `input/` or `output/` directory.
+
+| Direction | Socket | Type | Default / Details |
+|---|---|---|---|
+| Input | `midi_path` | `STRING` | Filename inside `ComfyUI/input/` (or path inside `input/` / `output/`). |
+| Input | `quantize_grid` | `COMBO` | `"1/16"` (`1/4`, `1/8`, `1/16`, `1/32`). |
+| Input | `bpm_override` | `FLOAT` | `0.0` (`0` = use MIDI tempo map or IOI estimate). |
+| Input | `key_override` | `STRING` | `"auto"` (uses MIDI key meta-event, then Krumhansl-Schmuckler fallback). |
+| Input | `midi_transpose` | `INT` | `0` (`-24` to `+24` semitones). |
+| Input (opt) | `title`, `section_names` | `STRING` | Same ABC header and section labeling as `Audio to ABC Score`. |
+| Output | `abc`, `plan`, `seconds`, `report`, `notes_json` | — | Identical contract to `Audio to ABC Score`, drop-in interchangeable. |
+
+*Tip:* In the starter workflow, this node is included bypassed (`mode: 4`). Press **Ctrl+B** (or right-click → Bypass) to toggle between audio and MIDI input.
+
+---
+
+### 3. `Score Origin & Structure Report (Rust)` — `AceStudioScoreReport`
+**Category:** `ACE Music Studio/audio`
+
+Inspects **any** ABC score (extracted from audio, imported from MIDI, or generated by `AceMusicFlashGenerateABC`) alongside its optional YAML `plan`, and emits a human-readable structural breakdown so you can see exactly what the tune looks like before fitting lyrics or rendering audio.
+
+| Direction | Socket | Type | Details |
+|---|---|---|---|
+| Input | `abc` | `STRING` | Forced link from any ABC source. |
+| Input (opt) | `plan` | `STRING` | Optional YAML plan printed at the bottom of the report. |
+| Output | `report` | `STRING` | Title, key, BPM, meter, voices, pitch range, total length, and phrase-by-phrase target syllable counts (`#01 [verse] bar 1 — 8 notes (3.50s)`). |
+
+---
+
+### 4. `Lyric-to-Score Fit Checker (Rust)` — `AceStudioLyricMatcher`
+**Category:** `ACE Music Studio/lyrics`
+
+Parses both the ABC melody (grouped into phrases split on rests ≥ eighth rest or `% section` comments) and your tagged lyrics (`[Verse]`, `[Chorus]`, `[Bridge]`), counts syllables with lexical stress heuristics, and runs **dynamic-programming alignment** (`src/lyrics.rs`) to pinpoint mismatches before you render.
+
+| Direction | Socket | Type | Default / Details |
+|---|---|---|---|
+| Input | `abc` | `STRING` | Melody score to check against. |
+| Input | `lyrics` | `STRING` | Tagged lyrics (connect from **JanRT Songwriter** `lyrics` or type directly). |
+| Input | `max_syllable_diff` | `INT` | `0` (allowed `|syllables - notes|` delta per phrase before flagging). |
+| Input | `allow_melisma` | `BOOLEAN` | `true` (allows up to 2 fewer syllables than notes for sustained vowels). |
+| Output | `report` | `STRING` | Line-by-line mismatch report with bar numbers, counts, and diagnostic codes. |
+| Output | `annotated_lyrics` | `STRING` | Original lyrics annotated inline with `[notes / syllables \| STATUS]`. |
+| Output | `fit_score` | `FLOAT` | Overall alignment score (`0.0–100.0`). |
+| Output | `passed` | `BOOLEAN` | `true` when zero hard issues remain across all checked sections. |
+| Output | `llm_rewrite_prompt` | `STRING` | Targeted prompt instructing an LLM (e.g. **JanRT Songwriter**) to rewrite *only* the flagged lines to exact target syllable counts. |
+
+#### Diagnostic Flags
+| Flag | Meaning | Recommended Fix |
+|---|---|---|
+| `TOO_MANY_SYLLABLES (+N)` | Phrase has more syllables than melody notes (ACE will rush/slur). | Trim filler words or use `llm_rewrite_prompt`. |
+| `TOO_FEW_SYLLABLES (-N)` | Phrase falls well short of the note count. | Add imagery or enable `allow_melisma` for small gaps (`≤ 2`). |
+| `DENSE_PHRASE (>4.2 syl/s)` | Delivery speed exceeds comfortable sung phrasing. | Shorten the line or lower tempo slightly on Score Roll. |
+| `OFFBEAT_STRESS (N)` | Stressed non-initial syllable lands on a weak subdivision. | Swap word order so stressed syllables land on beats 1 / 3. |
+| `SECTION_COUNT_MISMATCH` | Lyric section tag count differs from score `% section` markers. | Align `[Verse]`/`[Chorus]` tags or `section_names`. |
+
+---
+
+## Quick Start
+
+### Prerequisites
+- **ComfyUI `v0.49.0+`** (ACE Music V1 Flash core support)
+- **Rust toolchain** (`rustc` / `cargo`) and **Python `3.10+`**
+- Companion custom nodes (for piano-roll preview, editing, and optional LLM rewriting):
+  - [ComfyUI-JanRT-ScoreRoll](https://github.com/JanRTstudio/ComfyUI-JanRT-ScoreRoll) (`v0.2.0`)
+  - [ComfyUI-JanRT-Songwriter](https://github.com/JanRTstudio/ComfyUI-JanRT-Songwriter) (`v0.2.1`)
+- Model checkpoint in `models/checkpoints/`:
+  - `ace_music_v1_flash_int8_convrot.safetensors` (6.92 GB) — [Comfy-Org/ACE-Music-V1-Flash](https://huggingface.co/Comfy-Org/ACE-Music-V1-Flash)
+  - *(Optional, non-commercial CC-BY-NC-4.0)* `yue2_3b_int8_convrot.safetensors` (3.96 GB) — [Comfy-Org/YuE2](https://huggingface.co/Comfy-Org/YuE2)
+
+### Build, Test & Install (macOS / Linux)
 
 ```bash
+git clone https://github.com/babureddy-h/comfyui-ace-music-studio.git
+cd comfyui-ace-music-studio
 chmod +x scripts/build_and_link.sh
 ./scripts/build_and_link.sh
 ```
 
-This runs `cargo test --no-default-features`, builds the release PyO3 `cdylib` against `~/ComfyUI/.venv/bin/python` (override with `COMFY_DIR` or `PYTHON_BIN`), installs `_ace_music_core.abi3.so`, executes `tests/test_python_bridge.py`, and symlinks this repo into `~/ComfyUI/custom_nodes/comfyui-ace-music-studio`.
+The build script:
+1. Runs pure-Rust unit tests (`cargo test --no-default-features`).
+2. Compiles the release PyO3 `abi3` shared library against `~/ComfyUI/.venv/bin/python` (override via `COMFY_DIR` or `PYTHON_BIN`).
+3. Installs `_ace_music_core.abi3.so` (uses `.cargo/config.toml` `-undefined dynamic_lookup` on macOS).
+4. Runs end-to-end Python wrapper tests (`tests/test_python_bridge.py`).
+5. Symlinks the repo into `~/ComfyUI/custom_nodes/comfyui-ace-music-studio`.
 
-Restart ComfyUI afterwards; nodes appear under **ACE Music Studio**.
+Restart ComfyUI and drag [`workflows/ace_audio_to_score_pipeline.json`](workflows/ace_audio_to_score_pipeline.json) onto the canvas.
 
-## Verification
+---
 
-```bash
-# Pure Rust unit tests
-cargo test --no-default-features
+## Step-by-Step Workflow Usage
 
-# End-to-end Python wrapper tests (after building _ace_music_core.abi3.so)
-~/ComfyUI/.venv/bin/python tests/test_python_bridge.py
+1. **Stage 1 — Extract or import the score:** Load a dry vocal take in **Load Audio** (or un-bypass **MIDI File to ABC Score** and enter a `.mid` file placed in `ComfyUI/input/`).
+2. **Stage 2 — Inspect origin & check lyric fit:** Leave **JanRT Score Roll** set to `stop_at_this_node = yes` and press **Run**. Read:
+   - **Extraction Report** (detected BPM, key correlation, voiced %, confidence)
+   - **Score Structure & Phrase Targets** (exact note count per phrase)
+   - **Lyric Fit & Mismatch Report** (flagged bars + `fit_score`)
+3. **Stage 3 — Adjust lyrics & tune:** Edit mismatched lines directly in **JanRT Songwriter** (or paste **LLM Rewrite Prompt** with `write_with_llm = yes` if you have `llama.cpp` configured). Audition the melody on piano inside **Score Roll** — shift key, tempo, section major/minor, or drag individual notes.
+4. **Stage 4 — Render the track:** Flip `stop_at_this_node = no` on **Score Roll** and press **Run**. ACE Music V1 Flash synthesizes 48 kHz stereo audio (`audio/ace_studio.mp3`), and **Score Roll** plays it back synced to the piano roll (`Sound: Song`).
+
+---
+
+## Repository Structure
+
+```text
+comfyui-ace-music-studio/
+├── .cargo/config.toml                       # macOS dynamic_lookup linker flags for PyO3
+├── Cargo.toml / Cargo.lock                  # Rust cdylib crate (pyo3 0.30, abi3-py310)
+├── pyproject.toml                           # maturin / Python package metadata
+├── __init__.py                              # ComfyUI node entrypoint
+├── nodes.py                                 # Thin Python ComfyUI node wrappers
+├── src/
+│   ├── lib.rs                               # PyO3 module (_ace_music_core)
+│   ├── types.rs                             # Shared structs & key-signature helpers
+│   ├── audio.rs                             # YIN F0 pitch tracker, note seg, BPM & key
+│   ├── midi.rs                              # Bounds-checked SMF 0/1 MIDI parser
+│   ├── abc.rs                               # L:1/32 ABC writer/parser & YAML plan emitter
+│   ├── lyrics.rs                            # Syllable/stress rules, DP aligner & flags
+│   └── report.rs                            # Reports & JSON note serializer
+├── scripts/build_and_link.sh                # Test, release build, and ComfyUI symlink
+├── tests/test_python_bridge.py              # End-to-end Python bridge tests
+├── workflows/ace_audio_to_score_pipeline.json  # Ready-to-load ComfyUI starter graph
+└── docs/images/
+    ├── architecture.svg                     # System architecture diagram
+    └── node-structure.svg                   # Node graph & wiring schematic
 ```
 
-## Planned Next Additions
+---
 
-- Full-song **Demucs** vocal/bass separation node (or wiring `ComfyUI-Demucs-AudioSeparator`).
-- Optional **Basic Pitch / RMVPE** neural vocal transcription feeding `AceStudioMidiToScore`.
-- Full offline **CMUdict** pronunciation dictionary in Rust for exact English syllable and lexical stress lookup.
-- Starter ComfyUI workflow JSON linking directly into `JanRTScoreRoll` and `AceMusicFlash` / `YuE2`.
+## Verification Status
+
+| Check | Status |
+|---|---|
+| Rust unit tests (`cargo test --no-default-features`) | **5 / 5 passed** (zero warnings) |
+| Release PyO3 extension (`rustc 1.100.1`, `pyo3 0.30.1`, macOS arm64) | Built cleanly (`_ace_music_core.abi3.so`) |
+| Python bridge tests (`tests/test_python_bridge.py`, Python `3.12.15`) | **Passed** (audio → ABC/plan, MIDI → ABC, score report, lyric matcher) |
+| JanRT Score Roll interop (`abc_tools.score_info` / `apply_edits` / `edit_plan`) | **Verified** (`C → D`, `120 → 100 BPM`, plan synced) |
+| ComfyUI `v0.49.0` node registration | **Verified** (all 4 nodes register cleanly) |
+| Live vocal + ACE Music checkpoint audio generation | *Pending checkpoint download* |
+
+---
+
+## Current Limitations & Roadmap
+
+- **Monophonic extraction (`audio.rs`):** YIN tracks a single dominant pitch line. Full songs with drums/chords need vocal stem isolation first (planned: **Demucs** node integration).
+- **Syllable dictionary (`lyrics.rs`):** Uses a compact built-in exception table plus English vowel-group rules (planned: bundled offline **CMUdict** for exact lexical syllable & stress counts).
+- **Singing nuance on vibrato/breathy vocals:** Planned optional **Basic Pitch / RMVPE** neural transcription path feeding `AceStudioMidiToScore`.
+- **Optional YuE2 workflow:** Add `workflows/ace_audio_to_score_yue2.json` mirroring the ACE graph with `JanRTRenderWithYuE2` for reduced vocal fizz (non-commercial license).
+- **Public release:** Repo stays private until full end-to-end tests with real vocal takes and downloaded checkpoints pass.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE). Upstream model weights and third-party custom nodes carry their own licenses (ACE Music V1 Flash Community License; YuE2 CC-BY-NC-4.0 non-commercial; JanRT nodes MIT).
