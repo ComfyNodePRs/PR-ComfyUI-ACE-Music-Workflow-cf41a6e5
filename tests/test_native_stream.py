@@ -38,6 +38,28 @@ def main():
     assert ns.should_stop(sid)
     ns.finish_session(sid)
 
+    # 4. Device equality helper check (mps vs mps:0)
+    import torch
+
+    assert ns._same_device(torch.device("mps"), torch.device("mps:0"))
+    assert not ns._same_device(torch.device("cpu"), torch.device("mps:0"))
+
+    # 5. Cache device guard restores stray CPU tensors to target device
+    class _FakeWeight:
+        def __init__(self, t):
+            self.weight = torch.nn.Parameter(t, requires_grad=False)
+
+    class _FakeKV:
+        def __init__(self):
+            self.storage = {"proj_buf": _FakeWeight(torch.zeros(2))}
+            self.ctl = torch.zeros(2, dtype=torch.int32)
+
+    fk = _FakeKV()
+    target = torch.device("mps") if torch.backends.mps.is_available() else torch.device("cpu")
+    ns._ensure_cache_on_device([fk], target)
+    assert ns._same_device(fk.storage["proj_buf"].weight.device, target)
+    assert ns._same_device(fk.ctl.device, target)
+
     print("ALL NATIVE STREAM TESTS PASSED")
 
 

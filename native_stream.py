@@ -131,6 +131,28 @@ def crossfade_append(held_tail, new_audio, overlap_samples):
     return combined[:, :-overlap_samples], combined[:, -overlap_samples:]
 
 
+def _same_device(a, b):
+    return a.type == b.type and (a.index or 0) == (b.index or 0)
+
+
+def _ensure_cache_on_device(caches, device):
+    """Verify every KV cache buffer matches `device` (guards against partial CPU offload)."""
+    import torch
+
+    target = torch.device(device)
+    for kv in caches:
+        storage = getattr(kv, "storage", None)
+        if storage is not None:
+            for key in storage:
+                weight = storage[key].weight
+                if not _same_device(weight.device, target):
+                    storage[key].weight.data = weight.data.to(target)
+        for attr in ("ctl", "g_decay", "dt_bias", "norm_weight"):
+            t = getattr(kv, attr, None)
+            if isinstance(t, torch.Tensor) and not _same_device(t.device, target):
+                setattr(kv, attr, t.to(target))
+
+
 def _decode_window(model, vae, prompt_cond, lyrics_cond, codes_slice, seed, sampler_name, steps, cfg):
     import comfy.sample
     import comfy.samplers
@@ -229,7 +251,7 @@ def generate_native_stream(
     prefix_text = tok["chat"] + plan_text
     abc_text = str(abc or "").strip()
     if abc_text:
-        prefix_text += "\n<abc>\n" + abc_text + "</abc>"
+        prefix_text += "\n<abc>\n" + abc_text + "\n</abc>"
     prefix_text = prefix_text.replace("use_abc: false<|im_end|>", "use_abc: true<|im_end|>") if abc_text else prefix_text
     if not abc_text:
         prefix_text = prefix_text.replace("use_abc: true<|im_end|>", "use_abc: false<|im_end|>")
@@ -304,6 +326,14 @@ def generate_native_stream(
             sampler_name, steps, cfg,
         )
         window_index += 1
+        if not is_final:
+            # DiT/VAE decode calls load_models_gpu(), which can partially offload clip.patcher
+            # and KVCacheModel (leaving WritableWeight storage on CPU while kv.ctl stays on GPU)
+            # under tight memory headroom. Restore both before resuming lm.step().
+            restore = [p for p in (clip.patcher, state.patcher) if p is not None]
+            if restore:
+                mm.load_models_gpu(restore, force_full_load=True)
+            _ensure_cache_on_device(cache.caches, device)
         if win_start < emitted_frames:
             # Drop already-committed audio before the overlap region; keep 1 s overlap for crossfade.
             emit_now, held_tail = crossfade_append(held_tail, win_audio, overlap_samples)
@@ -404,7 +434,7 @@ def generate_native_stream(
                             break
                         history.append(token - amf.MUSIC_START + len(amf.STOPS))
                     if streaming and (len(history) - emitted_frames) >= chunk_frames:
-                        _render_ready(len(history), is_final=False)
+                        _render_ready(len(history), is_final=(hit_stop or i + 1 == limit))
                     if hit_stop:
                         break
     finally:
