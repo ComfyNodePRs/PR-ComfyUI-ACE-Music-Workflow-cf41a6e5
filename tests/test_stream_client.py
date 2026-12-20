@@ -109,7 +109,7 @@ def main():
         )
         assert sid == MockAceHandler.session_id
         assert MockAceHandler.last_payload["streaming"] is True
-        assert MockAceHandler.last_payload["abc"] is False
+        assert MockAceHandler.last_payload["abc"] is True
         assert "score" in MockAceHandler.last_payload
         assert audio["sample_rate"] == 48000
         assert tuple(audio["waveform"].shape) == (1, 2, 48000), audio["waveform"].shape

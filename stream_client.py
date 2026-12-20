@@ -67,7 +67,7 @@ def start_session(caption, lyrics="", score="", duration=0.0, seed=-1, steps=Non
         raise ValueError("Caption is required to start ACE Music generation.")
     if score and str(score).strip():
         body["score"] = str(score)
-        body["abc"] = False
+        body["abc"] = True
     else:
         body["abc"] = True
     if duration and float(duration) >= 0.1:
