@@ -136,8 +136,8 @@ Parses both the ABC melody (grouped into phrases split on rests ≥ eighth rest 
 ### Build, Test & Install (macOS / Linux)
 
 ```bash
-git clone https://github.com/babureddy-h/comfyui-ace-music-studio.git
-cd comfyui-ace-music-studio
+git clone https://github.com/babureddy-h/ComfyUI-ACE-Music-Workflow.git
+cd ComfyUI-ACE-Music-Workflow
 chmod +x scripts/build_and_link.sh
 ./scripts/build_and_link.sh
 ```
@@ -168,7 +168,7 @@ Restart ComfyUI and drag [`workflows/ace_audio_to_score_pipeline.json`](workflow
 ## Repository Structure
 
 ```text
-comfyui-ace-music-studio/
+ComfyUI-ACE-Music-Workflow/
 ├── .cargo/config.toml                       # macOS dynamic_lookup linker flags for PyO3
 ├── Cargo.toml / Cargo.lock                  # Rust cdylib crate (pyo3 0.30, abi3-py310)
 ├── pyproject.toml                           # maturin / Python package metadata
@@ -211,7 +211,7 @@ comfyui-ace-music-studio/
 - **Syllable dictionary (`lyrics.rs`):** Uses a compact built-in exception table plus English vowel-group rules (planned: bundled offline **CMUdict** for exact lexical syllable & stress counts).
 - **Singing nuance on vibrato/breathy vocals:** Planned optional **Basic Pitch / RMVPE** neural transcription path feeding `AceStudioMidiToScore`.
 - **Optional YuE2 workflow:** Add `workflows/ace_audio_to_score_yue2.json` mirroring the ACE graph with `JanRTRenderWithYuE2` for reduced vocal fizz (non-commercial license).
-- **Public release:** Repo stays private until full end-to-end tests with real vocal takes and downloaded checkpoints pass.
+- **End-to-end validation:** Complete live testing with real vocal takes and downloaded ACE Music / YuE2 checkpoints, then add sample output media and a metadata-embedded workflow PNG.
 
 ## License
 

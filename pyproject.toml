@@ -13,7 +13,7 @@ dependencies = []
 keywords = ["comfyui", "comfyui-custom-nodes", "ace-music", "audio-to-score", "lyrics", "rust", "pyo3"]
 
 [project.urls]
-Repository = "https://github.com/babureddy-h/comfyui-ace-music-studio"
+Repository = "https://github.com/babureddy-h/ComfyUI-ACE-Music-Workflow"
 
 [tool.maturin]
 module-name = "_ace_music_core"
