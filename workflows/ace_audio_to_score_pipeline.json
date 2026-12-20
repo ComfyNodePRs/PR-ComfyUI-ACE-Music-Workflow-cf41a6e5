@@ -1,8 +1,8 @@
 {
   "id": "53fed858-b9ca-4910-9bce-fd2099e151b8",
   "revision": 0,
-  "last_node_id": 20,
-  "last_link_id": 29,
+  "last_node_id": 21,
+  "last_link_id": 30,
   "nodes": [
     {
       "id": 1,
@@ -954,14 +954,14 @@
     },
     {
       "id": 19,
-      "type": "SaveAudioAdvanced",
+      "type": "AceStudioSaveAudio",
       "pos": [
         2720,
         1580
       ],
       "size": [
-        360,
-        140
+        380,
+        175
       ],
       "flags": {},
       "order": 18,
@@ -975,19 +975,28 @@
       ],
       "outputs": [
         {
+          "name": "saved_path",
+          "type": "STRING",
+          "slot_index": 0,
+          "links": [
+            30
+          ]
+        },
+        {
           "name": "audio",
           "type": "AUDIO",
-          "links": null,
-          "slot_index": 0
+          "slot_index": 1,
+          "links": null
         }
       ],
       "properties": {
-        "Node name for S&R": "SaveAudioAdvanced"
+        "Node name for S&R": "AceStudioSaveAudio"
       },
       "widgets_values": [
-        "audio/ace_studio",
+        "audio",
+        "ace_studio",
         "mp3",
-        "V0"
+        320
       ]
     },
     {
@@ -1009,8 +1018,43 @@
       "outputs": [],
       "properties": {},
       "widgets_values": [
-        "## ACE Music Studio \u2014 Starter Pipeline\n1. Upload a dry vocal clip in **Load Audio** (or un-bypass **MIDI File to ABC Score** for a `.mid` file from Basic Pitch / DAW).\n2. **Run** once: **Score Roll** opens with `stop_at_this_node = yes` so you can audition the extracted melody on piano and inspect **Extraction Report**, **Score Structure**, and **Lyric Fit Report**.\n3. Fix any flagged lines in **Songwriter** (copy **LLM Rewrite Prompt** if you want a local LLM to rewrite only the mismatched lines), adjust notes/key/tempo on **Score Roll**, then set `stop_at_this_node = no` and **Run** to synthesize the song."
+        "## ACE Music Studio \u2014 Starter Pipeline\n1. Upload a dry vocal clip in **Load Audio** (or un-bypass **MIDI File to ABC Score** for a `.mid` file from Basic Pitch / DAW).\n2. **Run** once: **Score Roll** opens with `stop_at_this_node = yes` so you can audition the extracted melody on piano and inspect **Extraction Report**, **Score Structure**, and **Lyric Fit Report**.\n3. Fix any flagged lines in **Songwriter**, adjust notes/key/tempo on **Score Roll**, then set `stop_at_this_node = no` and **Run** to synthesize the song.\n4. Set `output_folder` inside **Save Audio to Folder** (any subfolder inside `ComfyUI/output/`, or an absolute path added to `config.json` under `allowed_output_dirs`). The exact saved path displays in **Saved Audio Path**."
       ]
+    },
+    {
+      "id": 21,
+      "type": "PreviewAny",
+      "title": "Saved Audio Path",
+      "pos": [
+        2720,
+        1790
+      ],
+      "size": [
+        380,
+        120
+      ],
+      "flags": {},
+      "order": 20,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "source",
+          "type": "*",
+          "link": 30
+        }
+      ],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "slot_index": 0,
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PreviewAny"
+      },
+      "widgets_values": []
     }
   ],
   "links": [
@@ -1245,6 +1289,14 @@
       19,
       0,
       "AUDIO"
+    ],
+    [
+      30,
+      19,
+      0,
+      21,
+      0,
+      "*"
     ]
   ],
   "groups": [
@@ -1293,8 +1345,8 @@
       "bounding": [
         1380,
         1140,
-        1720,
-        680
+        1760,
+        810
       ],
       "color": "#e65100",
       "font_size": 24,

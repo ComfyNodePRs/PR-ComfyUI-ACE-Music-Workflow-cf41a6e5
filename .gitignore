@@ -12,6 +12,7 @@ __pycache__/
 .DS_Store
 models/
 output/
+config.json
 *.wav
 *.mp3
 *.flac

@@ -14,6 +14,7 @@ from nodes import (  # noqa: E402
     AceStudioAudioToScore,
     AceStudioLyricMatcher,
     AceStudioMidiToScore,
+    AceStudioSaveAudio,
     AceStudioScoreReport,
 )
 
@@ -97,6 +98,23 @@ def main():
         assert "L:1/32" in m_abc and "bpm: 120" in m_plan and "Notes imported: 4" in m_rep, m_rep
     finally:
         os.unlink(mid_path)
+
+    with tempfile.TemporaryDirectory() as tmp_out:
+        saver = AceStudioSaveAudio()
+        # Use a short 0.25s stereo buffer at 48 kHz
+        n_samples = 12000
+        mono = [0.2 * math.sin(2.0 * math.pi * 440.0 * i / 48000.0) for i in range(n_samples)]
+        audio_in = {"waveform": [mono, mono], "sample_rate": 48000}
+        paths = []
+        for fmt in ("mp3", "wav", "flac"):
+            res = saver.save(audio_in, output_folder=tmp_out, filename_prefix="unit_test", format=fmt, mp3_bitrate_kbps=320)
+            saved = res["result"][0]
+            assert os.path.isfile(saved) and os.path.getsize(saved) > 1000, saved
+            assert saved.endswith("." + fmt), saved
+            paths.append(saved)
+        # Auto-increment check (must not overwrite existing file)
+        res2 = saver.save(audio_in, output_folder=tmp_out, filename_prefix="unit_test", format="mp3", mp3_bitrate_kbps=320)
+        assert res2["result"][0] != paths[0] and os.path.isfile(res2["result"][0])
 
     print("ALL PYTHON BRIDGE TESTS PASSED")
 

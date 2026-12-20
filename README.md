@@ -121,6 +121,26 @@ Parses both the ABC melody (grouped into phrases split on rests ≥ eighth rest 
 
 ---
 
+### 5. `Save Audio to Folder (ACE Music Studio)` — `AceStudioSaveAudio`
+**Category:** `ACE Music Studio/audio`
+
+Saves generated `AUDIO` (`mp3`, `wav`, or `flac`) using ComfyUI's built-in PyAV encoder without overwriting previous takes (auto-increments `prefix_00001.ext`). Displays and returns the exact saved file path so you always know where the output landed.
+
+- **Default:** any relative subfolder inside `ComfyUI/output/` (e.g. `audio`, `songs/my_album`) works immediately and supports inline playback + Score Roll `Sound: Song` sync.
+- **Custom external folders:** copy `config.example.json` to `config.json` (gitignored) and list allowed roots under `"allowed_output_dirs"`. Paths outside `ComfyUI/output/` and that allowlist are refused to protect against untrusted shared workflows writing to arbitrary locations.
+
+| Direction | Socket | Type | Default / Details |
+|---|---|---|---|
+| Input | `audio` | `AUDIO` | Generated audio from `VAEDecodeAudio`. |
+| Input | `output_folder` | `STRING` | `"audio"` (subfolder of `ComfyUI/output/`, or an allowlisted absolute folder). |
+| Input | `filename_prefix` | `STRING` | `"ace_studio"` (auto-numbered). |
+| Input | `format` | `COMBO` | `"mp3"` (`mp3`, `wav`, `flac`). |
+| Input | `mp3_bitrate_kbps` | `INT` | `320` (`128–320`, step `32`). |
+| Output | `saved_path` | `STRING` | Exact absolute path written (connect to **Preview as Text**). |
+| Output | `audio` | `AUDIO` | Passthrough audio tensor. |
+
+---
+
 ## Quick Start
 
 ### Prerequisites

@@ -5,7 +5,12 @@ Python layer small, readable, and fast while staying natively compatible with Co
 and JanRT ScoreRoll's `abc` / `plan` / `lyrics` string contracts.
 """
 
+import json
 import os
+import re
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+CONFIG_PATH = os.path.join(HERE, "config.json")
 
 try:
     from . import _ace_music_core as _core
@@ -269,11 +274,190 @@ class AceStudioScoreReport:
         return (core.analyze_score(str(abc or ""), str(plan or "")),)
 
 
+def _load_allowed_output_dirs():
+    """Return realpath list of allowed save roots: ComfyUI output/ plus local config.json allowlist."""
+    roots = []
+    try:
+        import folder_paths
+
+        out_dir = folder_paths.get_output_directory()
+        if out_dir:
+            roots.append(os.path.realpath(out_dir))
+    except ImportError:
+        pass
+    try:
+        with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+            cfg = json.load(f)
+        for entry in cfg.get("allowed_output_dirs", []):
+            p = str(entry).strip()
+            if p:
+                roots.append(os.path.realpath(os.path.expanduser(p)))
+    except FileNotFoundError:
+        pass
+    except (OSError, ValueError, TypeError) as exc:
+        raise RuntimeError(f"Could not read config.json: {exc}")
+    return roots
+
+
+def _is_within(path, root):
+    return path == root or path.startswith(root + os.sep)
+
+
+def _resolve_output_folder(raw_folder):
+    """Resolve destination folder safely inside ComfyUI/output/ or config.json allowed_output_dirs."""
+    raw = (raw_folder or "").strip().strip('"')
+    allowed_roots = _load_allowed_output_dirs()
+    comfy_output = allowed_roots[0] if allowed_roots else None
+
+    if not raw:
+        if comfy_output:
+            target = os.path.realpath(os.path.join(comfy_output, "audio"))
+        else:
+            raise ValueError("Specify output_folder when running outside ComfyUI.")
+    elif os.path.isabs(os.path.expanduser(raw)):
+        target = os.path.realpath(os.path.expanduser(raw))
+        if allowed_roots and not any(_is_within(target, r) for r in allowed_roots):
+            raise ValueError(
+                f"Output folder '{raw}' is outside ComfyUI/output/ and not listed in config.json. "
+                "Either enter a relative subfolder name (e.g. 'songs/my_album') or copy "
+                "config.example.json to config.json and add that folder to 'allowed_output_dirs'."
+            )
+    else:
+        if comfy_output:
+            target = os.path.realpath(os.path.join(comfy_output, raw))
+            if not _is_within(target, comfy_output):
+                raise ValueError(f"Relative output_folder '{raw}' escapes ComfyUI/output/.")
+        else:
+            target = os.path.realpath(raw)
+
+    os.makedirs(target, exist_ok=True)
+    return target, comfy_output
+
+
+def _audio_to_channels_f32(audio):
+    """Return mono/stereo numpy float32 array shaped [C, N] and sample_rate."""
+    import numpy as np
+
+    waveform = audio["waveform"]
+    sample_rate = int(audio["sample_rate"])
+    if hasattr(waveform, "detach"):
+        arr = waveform.detach().cpu().float().numpy()
+    else:
+        arr = np.asarray(waveform, dtype=np.float32)
+    if arr.ndim == 3:
+        arr = arr[0]  # [C, N]
+    elif arr.ndim == 1:
+        arr = arr[np.newaxis, :]  # [1, N]
+    if arr.shape[0] > 2:
+        arr = arr[:2]
+    return np.ascontiguousarray(np.clip(arr, -1.0, 1.0), dtype=np.float32), sample_rate
+
+
+def _next_output_file(folder, prefix, ext):
+    safe_prefix = re.sub(r"[^A-Za-z0-9._-]+", "_", (prefix or "ace_studio").strip()).strip("._") or "ace_studio"
+    idx = 1
+    while True:
+        candidate = os.path.join(folder, f"{safe_prefix}_{idx:05d}.{ext}")
+        if not os.path.exists(candidate):
+            return candidate
+        idx += 1
+
+
+def _write_audio_file(arr_cn, sample_rate, dst_path, fmt, mp3_bitrate_kbps=320):
+    """Encode [C, N] float32 audio to mp3, wav, or flac via PyAV (built into ComfyUI)."""
+    import av
+    import numpy as np
+
+    channels = arr_cn.shape[0]
+    layout = "mono" if channels == 1 else "stereo"
+    codec, sample_fmt = {
+        "mp3": ("libmp3lame", "fltp"),
+        "wav": ("pcm_s16le", "s16"),
+        "flac": ("flac", "s16"),
+    }[fmt]
+    chunk_size = 4096
+    total = arr_cn.shape[1]
+
+    with av.open(dst_path, "w") as out:
+        st = out.add_stream(codec, rate=sample_rate, layout=layout)
+        cctx = getattr(st, "cctx", st)
+        cctx.format = sample_fmt
+        if fmt == "mp3":
+            cctx.bit_rate = int(mp3_bitrate_kbps) * 1000
+        for start in range(0, total, chunk_size):
+            chunk = arr_cn[:, start:start + chunk_size]
+            if sample_fmt == "fltp":
+                frame = av.AudioFrame.from_ndarray(np.ascontiguousarray(chunk), format="fltp", layout=layout)
+            else:
+                pcm_i16 = (chunk.T.reshape(1, -1) * 32767.0).astype(np.int16)
+                frame = av.AudioFrame.from_ndarray(np.ascontiguousarray(pcm_i16), format="s16", layout=layout)
+            frame.sample_rate = sample_rate
+            for pkt in st.encode(frame):
+                out.mux(pkt)
+        for pkt in st.encode(None):
+            out.mux(pkt)
+
+
+class AceStudioSaveAudio:
+    """Save generated audio to a chosen subfolder (or allowlisted absolute folder) and output its exact path."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "audio": ("AUDIO",),
+                "output_folder": ("STRING", {
+                    "default": "audio",
+                    "tooltip": "Subfolder inside ComfyUI/output/ (e.g. 'audio' or 'songs/demo'), or an absolute path "
+                               "listed in config.json under allowed_output_dirs. Blank defaults to ComfyUI/output/audio.",
+                }),
+                "filename_prefix": ("STRING", {"default": "ace_studio"}),
+                "format": (["mp3", "wav", "flac"], {"default": "mp3"}),
+                "mp3_bitrate_kbps": ("INT", {"default": 320, "min": 128, "max": 320, "step": 32}),
+            },
+        }
+
+    RETURN_TYPES = ("STRING", "AUDIO")
+    RETURN_NAMES = ("saved_path", "audio")
+    OUTPUT_TOOLTIPS = (
+        "Exact absolute path where the audio file was saved.",
+        "Passthrough AUDIO tensor for downstream nodes.",
+    )
+    FUNCTION = "save"
+    OUTPUT_NODE = True
+    CATEGORY = "ACE Music Studio/audio"
+    DESCRIPTION = (
+        "Saves AUDIO (mp3/wav/flac) via PyAV to a subfolder of ComfyUI/output/ or an allowlisted "
+        "custom directory from local config.json, and returns the exact saved file path."
+    )
+
+    def save(self, audio, output_folder="audio", filename_prefix="ace_studio", format="mp3", mp3_bitrate_kbps=320):
+        fmt = format.lower()
+        if fmt not in ("mp3", "wav", "flac"):
+            raise ValueError(f"Unsupported format: {format}")
+        folder, comfy_output = _resolve_output_folder(output_folder)
+        arr_cn, sr = _audio_to_channels_f32(audio)
+        dst_path = _next_output_file(folder, filename_prefix, fmt)
+        _write_audio_file(arr_cn, sr, dst_path, fmt, mp3_bitrate_kbps)
+
+        ui_audio = []
+        if comfy_output and _is_within(dst_path, comfy_output):
+            rel = os.path.relpath(folder, comfy_output)
+            subfolder = "" if rel == "." else rel.replace(os.sep, "/")
+            ui_audio.append({
+                "filename": os.path.basename(dst_path),
+                "subfolder": subfolder,
+                "type": "output",
+            })
+        return {"ui": {"audio": ui_audio, "text": [dst_path]}, "result": (dst_path, audio)}
+
+
 NODE_CLASS_MAPPINGS = {
     "AceStudioAudioToScore": AceStudioAudioToScore,
     "AceStudioMidiToScore": AceStudioMidiToScore,
     "AceStudioLyricMatcher": AceStudioLyricMatcher,
     "AceStudioScoreReport": AceStudioScoreReport,
+    "AceStudioSaveAudio": AceStudioSaveAudio,
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
@@ -281,4 +465,5 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "AceStudioMidiToScore": "MIDI File to ABC Score (Rust)",
     "AceStudioLyricMatcher": "Lyric-to-Score Fit Checker (Rust)",
     "AceStudioScoreReport": "Score Origin & Structure Report (Rust)",
+    "AceStudioSaveAudio": "Save Audio to Folder (ACE Music Studio)",
 }

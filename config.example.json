@@ -1,0 +1,5 @@
+{
+  "allowed_output_dirs": [
+    "/path/to/your/music/output/folder"
+  ]
+}
