@@ -8,6 +8,12 @@ and JanRT ScoreRoll's `abc` / `plan` / `lyrics` string contracts.
 import json
 import os
 import re
+import time
+
+try:
+    from . import stream_client as _stream_client
+except ImportError:
+    import stream_client as _stream_client
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.path.join(HERE, "config.json")
@@ -452,12 +458,244 @@ class AceStudioSaveAudio:
         return {"ui": {"audio": ui_audio, "text": [dst_path]}, "result": (dst_path, audio)}
 
 
+def _register_stream_routes():
+    """Register localhost-only streaming proxy routes on ComfyUI's server when available."""
+    try:
+        from aiohttp import web
+        from server import PromptServer
+    except ImportError:
+        return
+
+    inst = getattr(PromptServer, "instance", None)
+    if inst is None:
+        return
+    routes = inst.routes
+
+    @routes.get("/ace_studio/stream_pcm")
+    async def _stream_pcm(request):
+        try:
+            sid = _stream_client.validate_session_id(request.query.get("session_id", ""))
+            start = int(request.query.get("start", "0"))
+            end = int(request.query.get("end", "0"))
+            port = int(request.query.get("port", str(_stream_client.DEFAULT_PORT)))
+            import asyncio
+
+            raw, sr = await asyncio.get_running_loop().run_in_executor(
+                None, lambda: _stream_client.fetch_pcm_bytes(sid, start, end, port=port)
+            )
+            return web.Response(
+                body=raw,
+                content_type="application/octet-stream",
+                headers={"X-Sample-Rate": str(sr), "Cache-Control": "no-store"},
+            )
+        except Exception as exc:
+            return web.json_response({"error": str(exc)}, status=400)
+
+    @routes.post("/ace_studio/stream_stop")
+    async def _stream_stop(request):
+        try:
+            body = await request.json()
+            sid = _stream_client.validate_session_id(body.get("session_id", ""))
+            port = int(body.get("port", _stream_client.DEFAULT_PORT))
+            import asyncio
+
+            res = await asyncio.get_running_loop().run_in_executor(
+                None, lambda: _stream_client.stop_session(sid, port=port)
+            )
+            return web.json_response(res)
+        except Exception as exc:
+            return web.json_response({"error": str(exc)}, status=400)
+
+
+_register_stream_routes()
+
+
+def _send_stream_event(event_name, payload):
+    try:
+        from server import PromptServer
+
+        PromptServer.instance.send_sync(event_name, payload)
+    except Exception:
+        pass
+
+
+class AceStudioStreamGenerate:
+    """Stream real-time 48 kHz stereo audio from standalone ACE Music.app while it generates."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "caption": ("STRING", {"multiline": True, "forceInput": True}),
+                "lyrics": ("STRING", {"multiline": True, "forceInput": True}),
+                "duration": ("FLOAT", {"default": 120.0, "min": 1.0, "max": 600.0, "step": 1.0}),
+                "seed": ("INT", {"default": 42, "min": -1, "max": 2147483647}),
+                "streaming": ("BOOLEAN", {"default": True,
+                                          "tooltip": "True: play live audio chunks in the browser as ACE Music.app writes them."}),
+                "live_listen": ("BOOLEAN", {"default": True,
+                                            "tooltip": "Uncheck to stream progress without playing audio in the browser."}),
+                "port": ("INT", {"default": _stream_client.DEFAULT_PORT, "min": 1024, "max": 65535}),
+            },
+            "optional": {
+                "abc": ("STRING", {"forceInput": True,
+                                   "tooltip": "Optional edited ABC score from Score Roll or Audio to ABC Score."}),
+                "steps": ("INT", {"default": 0, "min": 0, "max": 100,
+                                  "tooltip": "0 = use ACE Music.app default recipe."}),
+                "cfg_scale": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 10.0, "step": 0.1,
+                                        "tooltip": "0 = use ACE Music.app default recipe."}),
+            },
+            "hidden": {"unique_id": "UNIQUE_ID"},
+        }
+
+    RETURN_TYPES = ("AUDIO", "STRING", "STRING")
+    RETURN_NAMES = ("audio", "session_id", "status_report")
+    OUTPUT_TOOLTIPS = (
+        "Complete 48 kHz stereo AUDIO tensor once streaming finishes (connect to Save Audio to Folder).",
+        "ACE Music.app session ID.",
+        "Summary of generated length, session status, and elapsed time.",
+    )
+    FUNCTION = "generate"
+    OUTPUT_NODE = True
+    CATEGORY = "ACE Music Studio/audio"
+    DESCRIPTION = (
+        "Sends caption, lyrics, and optional ABC score to your local ACE Music.app service "
+        "(127.0.0.1:23765) and streams 48 kHz stereo audio live while generating."
+    )
+
+    def generate(
+        self,
+        caption,
+        lyrics,
+        duration,
+        seed,
+        streaming=True,
+        live_listen=True,
+        port=_stream_client.DEFAULT_PORT,
+        abc="",
+        steps=0,
+        cfg_scale=0.0,
+        unique_id=None,
+    ):
+        import numpy as np
+        import torch
+
+        try:
+            import comfy.model_management as mm
+
+            # Free ComfyUI GPU/unified memory before ACE Music.app runs.
+            mm.unload_all_models()
+            mm.soft_empty_cache()
+            interrupted = mm.throw_exception_if_processing_interrupted
+        except ImportError:
+            interrupted = lambda: None  # noqa: E731
+
+        t0 = time.time()
+        sid, _ = _stream_client.start_session(
+            caption=caption,
+            lyrics=lyrics,
+            score=abc or "",
+            duration=float(duration),
+            seed=int(seed),
+            steps=int(steps) if steps else None,
+            cfg_scale=float(cfg_scale) if cfg_scale else None,
+            streaming=bool(streaming),
+            port=int(port),
+        )
+        node_id = str(unique_id) if unique_id is not None else ""
+        _send_stream_event(
+            "ace_studio.stream_start",
+            {
+                "node_id": node_id,
+                "session_id": sid,
+                "sample_rate": _stream_client.SAMPLE_RATE,
+                "port": int(port),
+                "live_listen": bool(streaming and live_listen),
+            },
+        )
+
+        seen_seq = 0
+        fetched_end = 0
+        pcm_chunks = []
+        sr = _stream_client.SAMPLE_RATE
+        final_status = "running"
+
+        try:
+            while True:
+                interrupted()
+                page = _stream_client.poll_events(sid, since_seq=seen_seq, port=int(port))
+                final_status = page.get("status", final_status)
+                for ev in page.get("events") or []:
+                    seen_seq = max(seen_seq, int(ev.get("seq", seen_seq)))
+                    kind = ev.get("event")
+                    if kind == "audio":
+                        end = int(ev.get("end", 0))
+                        sr = int(ev.get("sample_rate", sr))
+                        while end > fetched_end:
+                            chunk_end = min(end, fetched_end + _stream_client.MAX_PCM_FRAMES)
+                            raw, sr = _stream_client.fetch_pcm_bytes(
+                                sid, fetched_end, chunk_end, port=int(port)
+                            )
+                            chunk_f32 = np.frombuffer(raw, dtype="<f4")
+                            frames = chunk_f32.size // 2
+                            if frames > 0:
+                                stereo = chunk_f32[: frames * 2].reshape(frames, 2).T.copy()
+                                pcm_chunks.append(stereo)
+                            _send_stream_event(
+                                "ace_studio.stream_chunk",
+                                {
+                                    "node_id": node_id,
+                                    "session_id": sid,
+                                    "start": fetched_end,
+                                    "end": chunk_end,
+                                    "sample_rate": sr,
+                                    "live_listen": bool(streaming and live_listen),
+                                },
+                            )
+                            fetched_end = chunk_end
+                    elif kind == "error":
+                        msg = str(ev.get("message") or ev.get("error") or "ACE Music.app reported an error")
+                        raise RuntimeError(msg)
+
+                if final_status in ("complete", "stopped", "failed", "paused"):
+                    break
+                time.sleep(0.35)
+        except BaseException as exc:
+            _send_stream_event("ace_studio.stream_error", {"node_id": node_id, "message": str(exc)})
+            try:
+                _stream_client.stop_session(sid, port=int(port))
+            except Exception:
+                pass
+            raise
+
+        if final_status == "failed" or not pcm_chunks:
+            msg = f"ACE Music.app session {sid} ended with status '{final_status}' and no audio."
+            _send_stream_event("ace_studio.stream_error", {"node_id": node_id, "message": msg})
+            raise RuntimeError(msg)
+
+        full_stereo = np.concatenate(pcm_chunks, axis=1)  # [2, N]
+        seconds = full_stereo.shape[1] / float(sr)
+        elapsed = time.time() - t0
+        _send_stream_event(
+            "ace_studio.stream_done",
+            {"node_id": node_id, "session_id": sid, "seconds": round(seconds, 2), "status": final_status},
+        )
+        waveform = torch.from_numpy(full_stereo).unsqueeze(0)  # [1, 2, N]
+        report = (
+            f"ACE Music.app Stream Complete\n"
+            f"- Session: {sid} ({final_status})\n"
+            f"- Audio: {seconds:.2f}s @ {sr} Hz stereo\n"
+            f"- Wall time: {elapsed:.2f}s (streaming={'on' if streaming else 'off'})"
+        )
+        return ({"waveform": waveform, "sample_rate": sr}, sid, report)
+
+
 NODE_CLASS_MAPPINGS = {
     "AceStudioAudioToScore": AceStudioAudioToScore,
     "AceStudioMidiToScore": AceStudioMidiToScore,
     "AceStudioLyricMatcher": AceStudioLyricMatcher,
     "AceStudioScoreReport": AceStudioScoreReport,
     "AceStudioSaveAudio": AceStudioSaveAudio,
+    "AceStudioStreamGenerate": AceStudioStreamGenerate,
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
@@ -466,4 +704,5 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "AceStudioLyricMatcher": "Lyric-to-Score Fit Checker (Rust)",
     "AceStudioScoreReport": "Score Origin & Structure Report (Rust)",
     "AceStudioSaveAudio": "Save Audio to Folder (ACE Music Studio)",
+    "AceStudioStreamGenerate": "Stream Generate (ACE Music App)",
 }

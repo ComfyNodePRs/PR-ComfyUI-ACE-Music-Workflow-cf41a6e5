@@ -1,8 +1,8 @@
-"""ComfyUI ACE Music Studio: Rust-accelerated audio-to-score, MIDI-to-ABC, and lyric-to-melody nodes.
-
-Designed to sit upstream of JanRT Score Roll / Songwriter and ComfyUI's native ACE Music V1 Flash nodes.
+"""ComfyUI ACE Music Studio: Rust-accelerated audio-to-score, MIDI-to-ABC, lyric alignment,
+safe audio saving, and real-time streaming bridge to ACE Music.app (127.0.0.1:23765).
 """
 
 from .nodes import NODE_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS
 
-__all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS"]
+WEB_DIRECTORY = "./web"
+__all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS", "WEB_DIRECTORY"]

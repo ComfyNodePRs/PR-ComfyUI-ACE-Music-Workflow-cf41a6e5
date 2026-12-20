@@ -141,6 +141,30 @@ Saves generated `AUDIO` (`mp3`, `wav`, or `flac`) using ComfyUI's built-in PyAV 
 
 ---
 
+### 6. `Stream Generate (ACE Music App)` — `AceStudioStreamGenerate`
+**Category:** `ACE Music Studio/audio`
+
+ComfyUI's built-in `AceMusicFlash` nodes run in batch mode (`TextEncodeAceMusicFlash` → `KSampler` → `VAEDecodeAudio`), so they only emit audio once the whole track finishes. This node bridges to the local **ACE Music.app** HTTP API (`http://127.0.0.1:23765`, loopback only) so you can **hear 48 kHz stereo audio streaming live in your browser while the song is still generating** — then hands the full `AUDIO` tensor to `Save Audio to Folder`.
+
+- **Security:** `stream_client.py` hardcodes `127.0.0.1`, bypasses HTTP proxies, validates `session_id` strictly as hex, and caps PCM fetches at `1,536,000` frames (32 s).
+- **Starter workflow:** [`workflows/ace_audio_to_score_streaming.json`](workflows/ace_audio_to_score_streaming.json).
+- **Requirement:** Open **ACE Music.app** (or run `acemusic serve`) before clicking Run.
+
+| Direction | Socket | Type | Default / Details |
+|---|---|---|---|
+| Input | `caption`, `lyrics` | `STRING` | Required prompt & tagged lyrics. |
+| Input | `duration` | `FLOAT` | `120.0` (max `600`). |
+| Input | `seed` | `INT` | `42` (`-1` = random). |
+| Input | `streaming` | `BOOLEAN` | `true` (stream chunks as generated). |
+| Input | `live_listen` | `BOOLEAN` | `true` (play chunks live via Web Audio). |
+| Input | `port` | `INT` | `23765` (local `acemusic` port on `127.0.0.1`). |
+| Input (opt) | `abc` | `STRING` | Optional edited ABC score from `Score Roll`. |
+| Input (opt) | `steps`, `cfg_scale` | `INT`, `FLOAT` | `0` = use ACE Music.app defaults. |
+| Output | `audio` | `AUDIO` | Complete 48 kHz stereo tensor once finished. |
+| Output | `session_id`, `status_report` | `STRING` | Session ID and timing/length summary. |
+
+---
+
 ## Quick Start
 
 ### Prerequisites
