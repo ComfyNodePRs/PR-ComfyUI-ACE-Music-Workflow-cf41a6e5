@@ -1,0 +1,17 @@
+[package]
+name = "ace_music_core"
+version = "0.1.0"
+edition = "2021"
+description = "Rust DSP, MIDI-to-ABC, and lyric-to-melody alignment backend for ComfyUI ACE Music Studio"
+license = "MIT"
+
+[lib]
+name = "_ace_music_core"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310"], optional = true }
+
+[features]
+default = ["python"]
+python = ["dep:pyo3"]
