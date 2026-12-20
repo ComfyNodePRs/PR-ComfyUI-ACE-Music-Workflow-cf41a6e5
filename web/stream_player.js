@@ -1,9 +1,9 @@
-// Live streaming PCM audio player for AceStudioStreamGenerate.
-// Plays 48 kHz stereo float32 chunks as ACE Music.app generates them via the safe loopback proxy.
+// Live streaming PCM audio player for AceStudioNativeStream and AceStudioStreamGenerate.
+// Plays 48 kHz stereo float32 chunks in real time via Web Audio API.
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 
-const NODE = "AceStudioStreamGenerate";
+const NODES = new Set(["AceStudioStreamGenerate", "AceStudioNativeStream"]);
 const CSS = `
 .ams-stream { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 8px;
   background: #141720; border: 1px solid #2d3345; color: #e2e8f0;
@@ -36,6 +36,7 @@ class StreamPlayerUI {
     this.nextTime = 0;
     this.sessionId = null;
     this.port = 23765;
+    this.source = "acemusic";
     this.muted = false;
     this.sources = new Set();
     this.fetchChain = Promise.resolve();
@@ -44,7 +45,10 @@ class StreamPlayerUI {
     this.root = el("div", "ams-stream");
     const row = el("div", "ams-row");
     this.dot = el("span", "ams-dot");
-    this.status = el("span", "ams-status", "Idle — ready to stream from ACE Music.app");
+    const isNative = node?.type === "AceStudioNativeStream";
+    this.status = el("span", "ams-status", isNative
+      ? "Idle — ready to stream inside ComfyUI"
+      : "Idle — ready to stream from ACE Music.app");
     this.btnMute = el("button", null, "Mute");
     this.btnMute.onclick = () => this.toggleMute();
     this.btnStop = el("button", null, "Stop");
@@ -60,7 +64,9 @@ class StreamPlayerUI {
       if (this.gain) this.gain.gain.value = this.muted ? 0 : parseFloat(this.vol.value);
     };
     row.append(this.dot, this.status, this.btnMute, this.btnStop, this.vol);
-    this.hint = el("div", "ams-hint", "Requires ACE Music.app (or `acemusic serve`) on 127.0.0.1:23765.");
+    this.hint = el("div", "ams-hint", isNative
+      ? "In-process streaming from ComfyUI's loaded ACE Music Flash checkpoint (no external app)."
+      : "Requires ACE Music.app (or `acemusic serve`) on 127.0.0.1:23765.");
     this.root.append(row, this.hint);
   }
 
@@ -94,10 +100,11 @@ class StreamPlayerUI {
     this.btnStop.disabled = true;
     if (!sid) return;
     try {
-      await api.fetchApi("/ace_studio/stream_stop", {
+      const stopUrl = this.source === "native" ? "/ace_studio/native_stop" : "/ace_studio/stream_stop";
+      await api.fetchApi(stopUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ session_id: sid, port: this.port }),
+        body: JSON.stringify(this.source === "native" ? { session_id: sid } : { session_id: sid, port: this.port }),
       });
       this.setState("Stopping stream…", false, false);
     } catch (e) {
@@ -113,11 +120,16 @@ class StreamPlayerUI {
   onStart(detail) {
     this.stopLocalAudio();
     this.sessionId = detail.session_id;
+    this.source = detail.source || "acemusic";
     this.port = detail.port || 23765;
     this.lastEnd = 0;
     this.fetchChain = Promise.resolve();
     this.btnStop.disabled = false;
-    this.setState("Connected — waiting for first audio…", true, false);
+    this.setState(
+      this.source === "native" ? "Native stream started — generating first chunk…" : "Connected — waiting for first audio…",
+      true,
+      false,
+    );
     if (detail.live_listen !== false) this.ensureAudio(detail.sample_rate || 48000);
   }
 
@@ -138,13 +150,13 @@ class StreamPlayerUI {
 
   async playChunk(sessionId, start, end, sr, port) {
     try {
-      const q = new URLSearchParams({
-        session_id: sessionId,
-        start: String(start),
-        end: String(end),
-        port: String(port),
-      });
-      const resp = await api.fetchApi("/ace_studio/stream_pcm?" + q.toString());
+      const pcmUrl = this.source === "native" ? "/ace_studio/native_pcm?" : "/ace_studio/stream_pcm?";
+      const q = new URLSearchParams(
+        this.source === "native"
+          ? { session_id: sessionId, start: String(start), end: String(end) }
+          : { session_id: sessionId, start: String(start), end: String(end), port: String(port) },
+      );
+      const resp = await api.fetchApi(pcmUrl + q.toString());
       if (!resp.ok) return;
       const buf = await resp.arrayBuffer();
       const f32 = new Float32Array(buf);
@@ -206,7 +218,7 @@ app.registerExtension({
     api.addEventListener("ace_studio.stream_error", (e) => findNodeUI(e.detail?.node_id)?.onError(e.detail));
   },
   async beforeRegisterNodeDef(nodeType, nodeData) {
-    if (nodeData.name !== NODE) return;
+    if (!NODES.has(nodeData.name)) return;
     const created = nodeType.prototype.onNodeCreated;
     nodeType.prototype.onNodeCreated = function () {
       const r = created?.apply(this, arguments);

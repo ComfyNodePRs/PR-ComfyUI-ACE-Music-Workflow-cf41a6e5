@@ -11,8 +11,10 @@ import re
 import time
 
 try:
+    from . import native_stream as _native_stream
     from . import stream_client as _stream_client
 except ImportError:
+    import native_stream as _native_stream
     import stream_client as _stream_client
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -491,6 +493,31 @@ def _register_stream_routes():
         except Exception as exc:
             return web.json_response({"error": str(exc)}, status=400)
 
+    @routes.get("/ace_studio/native_pcm")
+    async def _native_pcm(request):
+        try:
+            sid = _stream_client.validate_session_id(request.query.get("session_id", ""))
+            start = int(request.query.get("start", "0"))
+            end = int(request.query.get("end", "0"))
+            raw, sr = _native_stream.read_pcm_range(sid, start, end)
+            return web.Response(
+                body=raw,
+                content_type="application/octet-stream",
+                headers={"X-Sample-Rate": str(sr), "Cache-Control": "no-store"},
+            )
+        except Exception as exc:
+            return web.json_response({"error": str(exc)}, status=400)
+
+    @routes.post("/ace_studio/native_stop")
+    async def _native_stop(request):
+        try:
+            body = await request.json()
+            sid = _stream_client.validate_session_id(body.get("session_id", ""))
+            ok = _native_stream.request_stop(sid)
+            return web.json_response({"stopped": ok})
+        except Exception as exc:
+            return web.json_response({"error": str(exc)}, status=400)
+
     @routes.post("/ace_studio/stream_stop")
     async def _stream_stop(request):
         try:
@@ -689,6 +716,132 @@ class AceStudioStreamGenerate:
         return ({"waveform": waveform, "sample_rate": sr}, sid, report)
 
 
+class AceStudioNativeStream:
+    """In-process live audio streaming directly inside ComfyUI using the loaded ACE Music Flash checkpoint."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "model": ("MODEL",),
+                "clip": ("CLIP",),
+                "vae": ("VAE",),
+                "caption": ("STRING", {"multiline": True, "forceInput": True}),
+                "lyrics": ("STRING", {"multiline": True, "forceInput": True}),
+                "duration": ("FLOAT", {"default": 120.0, "min": 4.0, "max": 600.0, "step": 1.0}),
+                "seed": ("INT", {"default": 42, "min": 0, "max": 0xffffffffffffffff, "control_after_generate": True}),
+                "steps": ("INT", {"default": 8, "min": 1, "max": 50,
+                                  "tooltip": "6-8 is fast and great for live streaming; 15 matches full recipe."}),
+                "cfg": ("FLOAT", {"default": 1.0, "min": 0.5, "max": 10.0, "step": 0.1}),
+                "sampler_name": (["ab3", "euler"], {"default": "ab3"}),
+                "chunk_seconds": ("FLOAT", {"default": 8.0, "min": 4.0, "max": 32.0, "step": 1.0,
+                                            "tooltip": "Seconds of music generated per streamed audio chunk."}),
+                "streaming": ("BOOLEAN", {"default": True}),
+                "live_listen": ("BOOLEAN", {"default": True}),
+            },
+            "optional": {
+                "plan": ("STRING", {"forceInput": True}),
+                "abc": ("STRING", {"forceInput": True}),
+                "loop_depth": ("INT", {"default": 2, "min": 1, "max": 3}),
+            },
+            "hidden": {"unique_id": "UNIQUE_ID"},
+        }
+
+    RETURN_TYPES = ("AUDIO", "STRING", "STRING")
+    RETURN_NAMES = ("audio", "session_id", "status_report")
+    OUTPUT_TOOLTIPS = (
+        "Complete 48 kHz stereo AUDIO tensor stitched across streamed chunks.",
+        "Internal native stream session ID.",
+        "Timing, chunk count, and engine summary.",
+    )
+    FUNCTION = "generate"
+    OUTPUT_NODE = True
+    CATEGORY = "ACE Music Studio/audio"
+    DESCRIPTION = (
+        "Streams 48 kHz stereo audio live directly inside ComfyUI from the single loaded "
+        "ACE Music V1 Flash checkpoint — zero external ACE Music.app required."
+    )
+
+    def generate(
+        self,
+        model,
+        clip,
+        vae,
+        caption,
+        lyrics,
+        duration,
+        seed,
+        steps=8,
+        cfg=1.0,
+        sampler_name="ab3",
+        chunk_seconds=8.0,
+        streaming=True,
+        live_listen=True,
+        plan="",
+        abc="",
+        loop_depth=2,
+        unique_id=None,
+    ):
+        node_id = str(unique_id) if unique_id is not None else ""
+
+        def _on_start(sid, sr):
+            _send_stream_event(
+                "ace_studio.stream_start",
+                {
+                    "node_id": node_id,
+                    "session_id": sid,
+                    "sample_rate": sr,
+                    "source": "native",
+                    "live_listen": bool(streaming and live_listen),
+                },
+            )
+
+        def _on_chunk(sid, start, end, sr):
+            _send_stream_event(
+                "ace_studio.stream_chunk",
+                {
+                    "node_id": node_id,
+                    "session_id": sid,
+                    "start": start,
+                    "end": end,
+                    "sample_rate": sr,
+                    "source": "native",
+                    "live_listen": bool(streaming and live_listen),
+                },
+            )
+
+        try:
+            audio, sid, report = _native_stream.generate_native_stream(
+                model=model,
+                clip=clip,
+                vae=vae,
+                caption=caption,
+                lyrics=lyrics,
+                duration=duration,
+                seed=seed,
+                steps=steps,
+                cfg=cfg,
+                sampler_name=sampler_name,
+                chunk_seconds=chunk_seconds,
+                loop_depth=loop_depth,
+                plan=plan,
+                abc=abc,
+                streaming=bool(streaming),
+                on_start=_on_start,
+                on_chunk=_on_chunk,
+            )
+        except BaseException as exc:
+            _send_stream_event("ace_studio.stream_error", {"node_id": node_id, "message": str(exc)})
+            raise
+
+        seconds = audio["waveform"].shape[-1] / float(audio["sample_rate"])
+        _send_stream_event(
+            "ace_studio.stream_done",
+            {"node_id": node_id, "session_id": sid, "seconds": round(seconds, 2), "source": "native"},
+        )
+        return (audio, sid, report)
+
+
 NODE_CLASS_MAPPINGS = {
     "AceStudioAudioToScore": AceStudioAudioToScore,
     "AceStudioMidiToScore": AceStudioMidiToScore,
@@ -696,6 +849,7 @@ NODE_CLASS_MAPPINGS = {
     "AceStudioScoreReport": AceStudioScoreReport,
     "AceStudioSaveAudio": AceStudioSaveAudio,
     "AceStudioStreamGenerate": AceStudioStreamGenerate,
+    "AceStudioNativeStream": AceStudioNativeStream,
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
@@ -705,4 +859,5 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "AceStudioScoreReport": "Score Origin & Structure Report (Rust)",
     "AceStudioSaveAudio": "Save Audio to Folder (ACE Music Studio)",
     "AceStudioStreamGenerate": "Stream Generate (ACE Music App)",
+    "AceStudioNativeStream": "Native Stream Generate (ComfyUI Only)",
 }

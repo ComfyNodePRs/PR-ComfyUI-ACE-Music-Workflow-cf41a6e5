@@ -165,6 +165,18 @@ ComfyUI's built-in `AceMusicFlash` nodes run in batch mode (`TextEncodeAceMusicF
 
 ---
 
+### 7. `Native Stream Generate (ComfyUI Only)` — `AceStudioNativeStream`
+**Category:** `ACE Music Studio/audio`
+
+Streams 48 kHz stereo audio **directly inside ComfyUI** using your already-loaded single `ace_music_v1_flash_int8_convrot.safetensors` checkpoint — **no external `ACE Music.app` required** and no duplicate models in RAM.
+
+As the LM emits music codes (25 tokens/sec), each `chunk_seconds` window (with a 1-second look-behind overlap crossfade for smooth seams) is rendered through the DiT flow sampler and VAE decoder, buffered in a bounded in-memory ring store (`/ace_studio/native_pcm`), and played live in the browser via Web Audio while the next window generates from the same live KV cache.
+
+- **Workflow:** [`workflows/ace_audio_to_score_native_stream.json`](workflows/ace_audio_to_score_native_stream.json).
+- **Recommended settings:** `steps = 6–8`, `chunk_seconds = 8.0`, run ComfyUI with `--gpu-only` on Apple Silicon so the text encoder stays on GPU.
+
+---
+
 ## Quick Start
 
 ### Prerequisites
