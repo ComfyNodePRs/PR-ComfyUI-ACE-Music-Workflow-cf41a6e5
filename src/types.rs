@@ -72,6 +72,7 @@ pub struct Syllable {
     pub text: String,
     pub stressed: bool,
     pub is_word_start: bool,
+    pub weight: u8, // 1 = short, 2 = long/diphthong (ā, ī, ū, ē, ō, ai, au)
 }
 
 #[derive(Debug, Clone)]

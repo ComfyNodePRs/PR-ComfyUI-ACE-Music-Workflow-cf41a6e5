@@ -11,7 +11,9 @@ sys.path.insert(0, REPO_ROOT)
 
 import _ace_music_core as core  # noqa: E402
 from nodes import (  # noqa: E402
+    AceStudioAlignScoreToLyrics,
     AceStudioAudioToScore,
+    AceStudioCompareScores,
     AceStudioLyricMatcher,
     AceStudioMidiToScore,
     AceStudioSaveAudio,
@@ -88,6 +90,20 @@ def main():
         abc, "[Verse]\nWalk right down the bright street home now\n", 0, True
     )
     assert good_ok and good_score >= 95.0, (good_rep, good_score)
+
+    aligner = AceStudioAlignScoreToLyrics()
+    aligned_abc, _, align_rep, fit_before, fit_after, updated_plan = aligner.align(
+        abc, "[Verse]\nBaṇṭu sēva nāku nīyavayya\n", "split_and_merge", False, 0, plan
+    )
+    assert "w: " in aligned_abc and "Baṇ-" in aligned_abc, aligned_abc
+    assert fit_after >= fit_before and fit_after >= 90.0, (fit_before, fit_after, align_rep)
+    assert "bpm: 120" in updated_plan
+
+    comparator = AceStudioCompareScores()
+    cmp_rep, out_abc, fidelity, cmp_ok = comparator.compare(
+        abc, {"waveform": samples, "sample_rate": sr}, 0.15, 120.0, "auto"
+    )
+    assert cmp_ok and fidelity >= 85.0, (cmp_rep, fidelity, out_abc)
 
     with tempfile.NamedTemporaryFile(suffix=".mid", delete=False) as tf:
         mid_path = tf.name

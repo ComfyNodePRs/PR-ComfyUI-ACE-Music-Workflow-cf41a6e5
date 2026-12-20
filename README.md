@@ -177,6 +177,46 @@ As the LM emits music codes (25 tokens/sec), each `chunk_seconds` window (with a
 
 ---
 
+### 8. `Align ABC Score to Lyrics (Rust)` — `AceStudioAlignScoreToLyrics`
+**Category:** `ACE Music Studio/lyrics`
+
+Adapts the **ABC score** (never altering your lyrics) to match English, **IAST transliterated**, or **Indic Unicode** syllable counts phrase-by-phrase while preserving melody contour and exact `L:1/32` bar timing. Splits long notes (and stretches ultra-dense phrases past `1/32`), merges tiny stutter notes while honoring optional melisma runs, splits Carnatic/bhajan `|` phrase breaks, skips spoken/unsung sections, and writes standard ABC `w:` syllable lines (ignored cleanly by JanRT Score Roll).
+
+| Direction | Socket | Type | Default / Details |
+|---|---|---|---|
+| Input | `abc` | `STRING` | Extracted ABC score from Stage 1. |
+| Input | `lyrics` | `STRING` | User or Songwriter lyrics (verbatim). |
+| Input (opt) | `plan` | `STRING` | Optional YAML plan to keep BPM/key and refresh `duration`. |
+| Input | `adjust_mode` | `COMBO` | `"split_and_merge"` (`split_only`, `merge_only`, `report_only`). |
+| Input | `allow_melisma` | `BOOLEAN` | `true` (retains gentle sustained vowel runs). |
+| Input | `max_melisma_per_phrase` | `INT` | `1` (`0–4`). |
+| Output | `aligned_abc` | `STRING` | Adapted ABC score with `w:` lines — connect to Score Roll `abc`. |
+| Output | `annotated_lyrics` | `STRING` | Post-alignment inline check. |
+| Output | `alignment_report` | `STRING` | Before/after fit score and split/merge counts. |
+| Output | `fit_before`, `fit_after` | `FLOAT` | Alignment scores (`0–100`). |
+| Output | `plan` | `STRING` | Updated YAML plan. |
+
+---
+
+### 9. `Compare Generated Audio vs Sample Score (Rust)` — `AceStudioCompareScores`
+**Category:** `ACE Music Studio/audio`
+
+Transcribes the generated audio back to ABC with the Rust YIN engine and compares it against the sample/aligned ABC score handed to generation. Reports exact/transposed pitch-class cosine similarity, melodic contour correlation, interval direction LCS match, tempo ratio (allowing half/double-time), duration, and note density.
+
+| Direction | Socket | Type | Default / Details |
+|---|---|---|---|
+| Input | `sample_abc` | `STRING` | Reference ABC score from Stage 3 (or Stage 1). |
+| Input | `generated_audio` | `AUDIO` | Output audio from Stage 4. |
+| Input | `voicing_threshold` | `FLOAT` | `0.15`. |
+| Input (opt) | `bpm_override`, `key_override` | `FLOAT`, `STRING` | `0.0`, `"auto"`. |
+| Input (opt) | `generated_abc_override` | `STRING` | Optional pre-extracted ABC to skip YIN. |
+| Output | `compare_report` | `STRING` | Full fidelity breakdown + verdict (`STRONG MATCH` / `PARTIAL MATCH` / `OFF-TUNE / DIVERGED`). |
+| Output | `output_abc` | `STRING` | Extracted ABC score of the generated track. |
+| Output | `fidelity_score` | `FLOAT` | Overall tune fidelity (`0–100`). |
+| Output | `passed` | `BOOLEAN` | `true` when `fidelity_score >= 65`. |
+
+---
+
 ## Quick Start
 
 ### Prerequisites

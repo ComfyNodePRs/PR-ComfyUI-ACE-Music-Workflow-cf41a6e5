@@ -25,6 +25,7 @@ else
   exit 1
 fi
 
+rm -f "$DST_EXT"
 cp "$SRC_LIB" "$DST_EXT"
 echo "==> Installed $DST_EXT"
 

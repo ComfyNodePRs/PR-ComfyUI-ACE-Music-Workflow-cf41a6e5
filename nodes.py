@@ -257,6 +257,127 @@ class AceStudioLyricMatcher:
         )
 
 
+class AceStudioAlignScoreToLyrics:
+    """Adapt an ABC score (split/expand/merge notes, add w: syllables) to match user lyrics verbatim."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "abc": ("STRING", {"forceInput": True, "tooltip": "Extracted ABC score from AudioToScore or MidiToScore."}),
+                "lyrics": ("STRING", {"forceInput": True, "tooltip": "User or Songwriter lyrics (English, IAST, or Indic Unicode)."}),
+                "adjust_mode": (["split_and_merge", "split_only", "merge_only", "report_only"], {"default": "split_and_merge"}),
+                "allow_melisma": ("BOOLEAN", {"default": True,
+                                              "tooltip": "Keep gentle vowel runs instead of over-merging ornate phrases."}),
+                "max_melisma_per_phrase": ("INT", {"default": 1, "min": 0, "max": 4, "step": 1,
+                                                   "tooltip": "Extra notes allowed per phrase beyond syllable count when allow_melisma is on."}),
+            },
+            "optional": {
+                "plan": ("STRING", {"forceInput": True}),
+            },
+        }
+
+    RETURN_TYPES = ("STRING", "STRING", "STRING", "FLOAT", "FLOAT", "STRING")
+    RETURN_NAMES = ("aligned_abc", "annotated_lyrics", "alignment_report", "fit_before", "fit_after", "plan")
+    OUTPUT_TOOLTIPS = (
+        "ABC score rewritten to match lyrics (with standard w: syllable lines). Connect to Score Roll 'abc'.",
+        "Lyrics annotated inline with [notes / syllables | status] after adjustment.",
+        "Before/after fit scores and phrase split/merge summary.",
+        "Alignment score before adjustment (0-100).",
+        "Alignment score after adjustment (0-100).",
+        "Updated YAML plan preserving BPM/key and refreshed duration.",
+    )
+    FUNCTION = "align"
+    CATEGORY = "ACE Music Studio/lyrics"
+    DESCRIPTION = (
+        "Expands, splits, or merges ABC melody notes (never altering your lyrics) to match English, "
+        "IAST transliterated, or Indic Unicode syllable counts while keeping bar timing exact."
+    )
+
+    def align(
+        self,
+        abc,
+        lyrics,
+        adjust_mode="split_and_merge",
+        allow_melisma=True,
+        max_melisma_per_phrase=1,
+        plan="",
+    ):
+        core = _require_core()
+        return core.align_score_to_lyrics(
+            str(abc or ""),
+            str(lyrics or ""),
+            str(plan or ""),
+            str(adjust_mode),
+            bool(allow_melisma),
+            int(max_melisma_per_phrase),
+        )
+
+
+class AceStudioCompareScores:
+    """Compare generated audio against the sample/aligned ABC score to audit melody fidelity."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "sample_abc": ("STRING", {"forceInput": True, "tooltip": "Reference ABC score sent to generation (or raw sample ABC)."}),
+                "generated_audio": ("AUDIO", {"tooltip": "Generated AUDIO output from Stage 4."}),
+                "voicing_threshold": ("FLOAT", {"default": 0.15, "min": 0.05, "max": 0.50, "step": 0.01}),
+            },
+            "optional": {
+                "bpm_override": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 240.0, "step": 1.0}),
+                "key_override": ("STRING", {"default": "auto"}),
+                "generated_abc_override": ("STRING", {"forceInput": True}),
+            },
+        }
+
+    RETURN_TYPES = ("STRING", "STRING", "FLOAT", "BOOLEAN")
+    RETURN_NAMES = ("compare_report", "output_abc", "fidelity_score", "passed")
+    OUTPUT_TOOLTIPS = (
+        "Key/transposition, pitch-class cosine, contour correlation, interval LCS, tempo & note density audit.",
+        "ABC score extracted from the generated audio.",
+        "0-100 overall tune fidelity score.",
+        "True when fidelity_score >= 65.",
+    )
+    FUNCTION = "compare"
+    CATEGORY = "ACE Music Studio/audio"
+    DESCRIPTION = (
+        "Transcribes generated audio back to ABC via the Rust YIN engine and grades how closely "
+        "it follows your sample/aligned ABC score."
+    )
+
+    def compare(
+        self,
+        sample_abc,
+        generated_audio,
+        voicing_threshold=0.15,
+        bpm_override=0.0,
+        key_override="auto",
+        generated_abc_override="",
+    ):
+        core = _require_core()
+        override = str(generated_abc_override or "").strip()
+        if override:
+            out_abc = override
+        else:
+            samples, sr = _audio_to_mono_f32_list(generated_audio)
+            out_abc, _, _, _, _ = core.audio_to_score(
+                samples,
+                sr,
+                float(bpm_override),
+                str(key_override),
+                16,
+                80.0,
+                float(voicing_threshold),
+                0,
+                "Generated Output",
+                "verse,chorus,verse,chorus",
+            )
+        report, fidelity, passed, _shift = core.compare_scores(str(sample_abc or ""), out_abc)
+        return (report, out_abc, float(fidelity), bool(passed))
+
+
 class AceStudioScoreReport:
     """Inspect any ABC score (+ optional YAML plan) and output its structure & phrase targets."""
 
@@ -846,7 +967,9 @@ NODE_CLASS_MAPPINGS = {
     "AceStudioAudioToScore": AceStudioAudioToScore,
     "AceStudioMidiToScore": AceStudioMidiToScore,
     "AceStudioLyricMatcher": AceStudioLyricMatcher,
+    "AceStudioAlignScoreToLyrics": AceStudioAlignScoreToLyrics,
     "AceStudioScoreReport": AceStudioScoreReport,
+    "AceStudioCompareScores": AceStudioCompareScores,
     "AceStudioSaveAudio": AceStudioSaveAudio,
     "AceStudioStreamGenerate": AceStudioStreamGenerate,
     "AceStudioNativeStream": AceStudioNativeStream,
@@ -856,7 +979,9 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "AceStudioAudioToScore": "Audio to ABC Score (Rust)",
     "AceStudioMidiToScore": "MIDI File to ABC Score (Rust)",
     "AceStudioLyricMatcher": "Lyric-to-Score Fit Checker (Rust)",
+    "AceStudioAlignScoreToLyrics": "Align ABC Score to Lyrics (Rust)",
     "AceStudioScoreReport": "Score Origin & Structure Report (Rust)",
+    "AceStudioCompareScores": "Compare Generated Audio vs Sample Score (Rust)",
     "AceStudioSaveAudio": "Save Audio to Folder (ACE Music Studio)",
     "AceStudioStreamGenerate": "Stream Generate (ACE Music App)",
     "AceStudioNativeStream": "Native Stream Generate (ComfyUI Only)",

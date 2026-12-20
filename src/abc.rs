@@ -16,7 +16,7 @@ const FLAT_SPELL: [(&str, i32); 12] = [
     ("G", -1), ("G", 0), ("A", -1), ("A", 0), ("B", -1), ("B", 0),
 ];
 
-fn key_signature_accidentals(key: &KeySignature) -> HashMap<char, i32> {
+pub(crate) fn key_signature_accidentals(key: &KeySignature) -> HashMap<char, i32> {
     let letter_fifths = |c: char| -> i32 {
         match c {
             'F' => -1, 'C' => 0, 'G' => 1, 'D' => 2, 'A' => 3, 'E' => 4, 'B' => 5, _ => 0,
@@ -44,7 +44,7 @@ fn key_signature_accidentals(key: &KeySignature) -> HashMap<char, i32> {
     map
 }
 
-fn abc_pitch_token(
+pub(crate) fn abc_pitch_token(
     midi: u8,
     key: &KeySignature,
     key_acc: &HashMap<char, i32>,
@@ -82,7 +82,7 @@ fn abc_pitch_token(
     format!("{acc_prefix}{body_letter}{oct_marks}")
 }
 
-fn format_units(u: i64) -> String {
+pub(crate) fn format_units(u: i64) -> String {
     if u <= 1 {
         String::new()
     } else {

@@ -2,7 +2,9 @@
 //! Exposes DSP audio-to-ABC, MIDI-to-ABC, score analysis, and lyric-to-melody matching via PyO3.
 
 pub mod abc;
+pub mod align;
 pub mod audio;
+pub mod compare;
 pub mod lyrics;
 pub mod midi;
 pub mod report;
@@ -14,7 +16,9 @@ mod py_bindings {
     use pyo3::prelude::*;
 
     use crate::abc::notes_to_abc_and_plan;
+    use crate::align::align_score_to_lyrics as align_score_core;
     use crate::audio::{analyze_audio, estimate_bpm, estimate_key};
+    use crate::compare::compare_scores as compare_scores_core;
     use crate::lyrics::match_lyrics_to_score as match_lyrics_core;
     use crate::midi::parse_midi_file;
     use crate::report::{
@@ -131,12 +135,46 @@ mod py_bindings {
         )
     }
 
+    #[pyfunction]
+    #[pyo3(signature = (abc, lyrics, plan="", adjust_mode="split_and_merge", allow_melisma=true, max_melisma_per_phrase=1))]
+    fn align_score_to_lyrics(
+        abc: &str,
+        lyrics: &str,
+        plan: &str,
+        adjust_mode: &str,
+        allow_melisma: bool,
+        max_melisma_per_phrase: i32,
+    ) -> (String, String, String, f64, f64, String) {
+        let res = align_score_core(abc, lyrics, plan, adjust_mode, allow_melisma, max_melisma_per_phrase);
+        (
+            res.aligned_abc,
+            res.annotated_lyrics,
+            res.report,
+            res.fit_before,
+            res.fit_after,
+            res.updated_plan,
+        )
+    }
+
+    #[pyfunction]
+    fn compare_scores(sample_abc: &str, generated_abc: &str) -> (String, f64, bool, i32) {
+        let res = compare_scores_core(sample_abc, generated_abc);
+        (
+            res.report,
+            res.fidelity_score,
+            res.passed,
+            res.best_shift_semitones,
+        )
+    }
+
     #[pymodule]
     fn _ace_music_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
         m.add_function(wrap_pyfunction!(audio_to_score, m)?)?;
         m.add_function(wrap_pyfunction!(midi_file_to_score, m)?)?;
         m.add_function(wrap_pyfunction!(analyze_score, m)?)?;
         m.add_function(wrap_pyfunction!(match_lyrics_to_score, m)?)?;
+        m.add_function(wrap_pyfunction!(align_score_to_lyrics, m)?)?;
+        m.add_function(wrap_pyfunction!(compare_scores, m)?)?;
         Ok(())
     }
 }

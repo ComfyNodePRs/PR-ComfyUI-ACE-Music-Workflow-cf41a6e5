@@ -1,4 +1,5 @@
-/// Lyric parser, English syllable/stress heuristic, DP phrase-to-line matcher, and mismatch reporter.
+/// Lyric parser, English + Unicode/IAST + Indic syllable/stress heuristic,
+/// DP phrase-to-line matcher, and mismatch reporter.
 
 use crate::abc::{extract_phrases, parse_abc};
 use crate::types::{LyricLine, LyricSection, Phrase, Syllable};
@@ -12,7 +13,7 @@ pub struct MatchResult {
     pub llm_rewrite_prompt: String,
 }
 
-fn is_vowel(c: char) -> bool {
+fn is_vowel_ascii(c: char) -> bool {
     matches!(c.to_ascii_lowercase(), 'a' | 'e' | 'i' | 'o' | 'u' | 'y')
 }
 
@@ -26,7 +27,129 @@ fn is_function_word(w: &str) -> bool {
     )
 }
 
-/// Exception table for common lyric words where regex vowel grouping frequently misses.
+fn is_indic_char(c: char) -> bool {
+    let cp = c as u32;
+    (0x0900..=0x0DFF).contains(&cp)
+}
+
+fn is_indic_virama(c: char) -> bool {
+    matches!(c as u32, 0x094D | 0x09CD | 0x0A4D | 0x0ACD | 0x0B4D | 0x0BCD | 0x0C4D | 0x0CCD | 0x0D4D)
+}
+
+fn is_indic_matra_or_mark(c: char) -> bool {
+    let cp = c as u32;
+    // Vowel signs, anusvara, visarga, chandrabindu, nukta across Devanagari..Malayalam.
+    let offset = cp & 0x7F;
+    (0x0900..=0x0DFF).contains(&cp)
+        && ((0x01..=0x03).contains(&offset) || (0x3C..=0x4F).contains(&offset) || (0x51..=0x57).contains(&offset) || (0x62..=0x63).contains(&offset))
+}
+
+fn is_indic_independent_vowel(c: char) -> bool {
+    let cp = c as u32;
+    let offset = cp & 0x7F;
+    (0x0900..=0x0DFF).contains(&cp) && ((0x04..=0x14).contains(&offset) || (0x60..=0x61).contains(&offset))
+}
+
+fn is_indic_consonant(c: char) -> bool {
+    let cp = c as u32;
+    let offset = cp & 0x7F;
+    (0x0900..=0x0DFF).contains(&cp) && ((0x15..=0x39).contains(&offset) || (0x58..=0x5F).contains(&offset))
+}
+
+fn indic_aksharas(word: &str) -> Vec<Syllable> {
+    let chars: Vec<char> = word.chars().filter(|c| is_indic_char(*c)).collect();
+    if chars.is_empty() {
+        return Vec::new();
+    }
+    let mut chunks: Vec<String> = Vec::new();
+    let mut i = 0usize;
+    while i < chars.len() {
+        if is_indic_independent_vowel(chars[i]) {
+            let mut s = String::new();
+            s.push(chars[i]);
+            i += 1;
+            while i < chars.len() && is_indic_matra_or_mark(chars[i]) && !is_indic_virama(chars[i]) {
+                s.push(chars[i]);
+                i += 1;
+            }
+            chunks.push(s);
+        } else if is_indic_consonant(chars[i]) {
+            let mut s = String::new();
+            loop {
+                s.push(chars[i]);
+                i += 1;
+                if i < chars.len() && (chars[i] as u32 & 0x7F) == 0x3C {
+                    s.push(chars[i]); // nukta
+                    i += 1;
+                }
+                if i < chars.len() && is_indic_virama(chars[i]) {
+                    s.push(chars[i]);
+                    i += 1;
+                    if i < chars.len() && is_indic_consonant(chars[i]) {
+                        continue; // conjunct consonant stays in same akshara
+                    }
+                    // Trailing halant: attach to previous syllable if one exists.
+                    if let Some(prev) = chunks.last_mut() {
+                        prev.push_str(&s);
+                        s.clear();
+                    }
+                    break;
+                }
+                while i < chars.len() && is_indic_matra_or_mark(chars[i]) && !is_indic_virama(chars[i]) {
+                    s.push(chars[i]);
+                    i += 1;
+                }
+                break;
+            }
+            if !s.is_empty() {
+                chunks.push(s);
+            }
+        } else {
+            i += 1;
+        }
+    }
+    let n = chunks.len();
+    chunks
+        .into_iter()
+        .enumerate()
+        .map(|(idx, ch)| Syllable {
+            text: if idx + 1 < n { format!("{ch}-") } else { ch },
+            stressed: idx == 0,
+            is_word_start: idx == 0,
+            weight: 1,
+        })
+        .collect()
+}
+
+/// Map a Latin/IAST character into (normalized ASCII string, is_long_vowel, was_non_ascii).
+fn normalize_latin_char(c: char) -> Option<(&'static str, bool, bool)> {
+    match c {
+        'a'..='z' => return None, // fast path handled by caller
+        'A'..='Z' => return None,
+        '\'' | '’' | '‘' => return Some(("'", false, false)),
+        'ā' | 'Ā' => Some(("a", true, true)),
+        'ī' | 'Ī' => Some(("i", true, true)),
+        'ū' | 'Ū' => Some(("u", true, true)),
+        'ē' | 'Ē' => Some(("e", true, true)),
+        'ō' | 'Ō' => Some(("o", true, true)),
+        'á' | 'à' | 'â' | 'ä' | 'ã' | 'Á' | 'À' | 'Â' | 'Ä' | 'Ã' => Some(("a", false, true)),
+        'é' | 'è' | 'ê' | 'ë' | 'É' | 'È' | 'Ê' | 'Ë' => Some(("e", false, true)),
+        'í' | 'ì' | 'î' | 'ï' | 'Í' | 'Ì' | 'Î' | 'Ï' => Some(("i", false, true)),
+        'ó' | 'ò' | 'ô' | 'ö' | 'õ' | 'Ó' | 'Ò' | 'Ô' | 'Ö' | 'Õ' => Some(("o", false, true)),
+        'ú' | 'ù' | 'û' | 'ü' | 'Ú' | 'Ù' | 'Û' | 'Ü' => Some(("u", false, true)),
+        'ṛ' | 'Ṛ' | 'ṝ' | 'Ṝ' => Some(("ri", matches!(c, 'ṝ' | 'Ṝ'), true)),
+        'ḷ' | 'Ḷ' | 'ḻ' | 'Ḻ' => Some(("l", false, true)),
+        'ṃ' | 'Ṃ' | 'ṁ' | 'Ṁ' => Some(("m", false, true)),
+        'ḥ' | 'Ḥ' => Some(("h", false, true)),
+        'ṅ' | 'Ṅ' | 'ñ' | 'Ñ' | 'ṇ' | 'Ṇ' => Some(("n", false, true)),
+        'ṭ' | 'Ṭ' => Some(("t", false, true)),
+        'ḍ' | 'Ḍ' => Some(("d", false, true)),
+        'ṣ' | 'Ṣ' | 'ś' | 'Ś' | 'ç' | 'Ç' => Some(("s", false, true)),
+        _ => None,
+    }
+}
+
+/// Exception table for common English lyric words where vowel grouping frequently misses.
 fn known_syllables(w: &str) -> Option<(&'static [&'static str], usize)> {
     match w {
         "every" => Some((&["ev", "ery"], 0)),
@@ -73,65 +196,124 @@ fn known_syllables(w: &str) -> Option<(&'static [&'static str], usize)> {
 }
 
 pub fn word_syllables(raw_word: &str) -> Vec<Syllable> {
-    let core: String = raw_word
-        .chars()
-        .filter(|c| c.is_ascii_alphabetic() || *c == '\'')
-        .collect();
-    if core.is_empty() {
-        return Vec::new();
-    }
-    let low = core.to_ascii_lowercase();
-    if let Some((parts, stress_idx)) = known_syllables(&low) {
-        return parts
-            .iter()
-            .enumerate()
-            .map(|(i, p)| Syllable {
-                text: if i + 1 < parts.len() {
-                    format!("{p}-")
-                } else {
-                    (*p).to_string()
-                },
-                stressed: i == stress_idx && !is_function_word(&low),
-                is_word_start: i == 0,
-            })
-            .collect();
+    if raw_word.chars().any(is_indic_char) {
+        return indic_aksharas(raw_word);
     }
 
-    let chars: Vec<char> = low.chars().collect();
-    let mut groups: Vec<(usize, usize)> = Vec::new();
+    // Build parallel normalized ASCII chars + original display chars (1:1 except vocalic ṛ -> "ri").
+    let mut norm_chars: Vec<char> = Vec::new();
+    let mut norm_long: Vec<bool> = Vec::new();
+    let mut disp_chunks: Vec<String> = Vec::new();
+    let mut had_non_ascii = false;
+
+    for ch in raw_word.chars() {
+        if ch.is_ascii_alphabetic() {
+            norm_chars.push(ch.to_ascii_lowercase());
+            norm_long.push(false);
+            disp_chunks.push(ch.to_string());
+        } else if let Some((mapped, is_long, non_ascii)) = normalize_latin_char(ch) {
+            had_non_ascii |= non_ascii;
+            let mchars: Vec<char> = mapped.chars().collect();
+            for (mi, mc) in mchars.iter().enumerate() {
+                norm_chars.push(*mc);
+                norm_long.push(is_long);
+                if mi == 0 {
+                    disp_chunks.push(ch.to_string());
+                } else {
+                    disp_chunks.push(String::new());
+                }
+            }
+        }
+    }
+
+    if norm_chars.is_empty() {
+        return Vec::new();
+    }
+
+    let low: String = norm_chars.iter().collect();
+    let disp_full: String = disp_chunks.iter().map(|s| s.as_str()).collect();
+    if !had_non_ascii {
+        if let Some((parts, stress_idx)) = known_syllables(&low) {
+            return parts
+                .iter()
+                .enumerate()
+                .map(|(i, p)| Syllable {
+                    text: if i + 1 < parts.len() {
+                        format!("{p}-")
+                    } else {
+                        (*p).to_string()
+                    },
+                    stressed: i == stress_idx && !is_function_word(&low),
+                    is_word_start: i == 0,
+                    weight: if p.len() >= 3 && p.chars().filter(|c| is_vowel_ascii(*c)).count() >= 2 { 2 } else { 1 },
+                })
+                .collect();
+        }
+    }
+
+    // Group vowel nuclei (handling IAST long vowels & Indic glide splits like "nī-ya-vay-ya").
+    let mut groups: Vec<(usize, usize, u8)> = Vec::new();
     let mut i = 0usize;
-    while i < chars.len() {
-        if is_vowel(chars[i]) && !(i == 0 && chars[i] == 'y' && chars.len() > 1) {
+    while i < norm_chars.len() {
+        let ch = norm_chars[i];
+        let prev = if i > 0 { norm_chars[i - 1] } else { ' ' };
+        let next = if i + 1 < norm_chars.len() { norm_chars[i + 1] } else { ' ' };
+        // Treat 'y' as consonant at word start or when flanked by vowels (e.g. "vayya", "nīya", "rāya").
+        let y_is_consonant = ch == 'y'
+            && (i == 0 || is_vowel_ascii(next) || (prev != ' ' && is_vowel_ascii(prev) && next == 'y'));
+        if is_vowel_ascii(ch) && !y_is_consonant {
             let start = i;
-            while i < chars.len() && is_vowel(chars[i]) {
+            let mut weight = 1u8;
+            while i < norm_chars.len() {
+                let c2 = norm_chars[i];
+                let n2 = if i + 1 < norm_chars.len() { norm_chars[i + 1] } else { ' ' };
+                let y_cons = c2 == 'y' && (is_vowel_ascii(n2) || n2 == 'y');
+                if !is_vowel_ascii(c2) || y_cons {
+                    break;
+                }
+                if norm_long[i] {
+                    weight = 2;
+                }
                 i += 1;
             }
-            // Split hiatus like "ra-di-o" / "pi-a-no" (not -tion/-sion/-cial).
-            let span = &low[start..i];
-            let prev = if start > 0 { chars[start - 1] } else { ' ' };
-            if span.len() == 2
-                && (span == "ia" || span == "io" || span == "ua")
-                && !matches!(prev, 't' | 'c' | 's' | 'x')
-            {
-                groups.push((start, start + 1));
-                groups.push((start + 1, i));
+            let span_len = i - start;
+            if span_len >= 2 {
+                let pair: String = norm_chars[start..start + 2].iter().collect();
+                if !had_non_ascii
+                    && span_len == 2
+                    && (pair == "ia" || pair == "io" || pair == "ua")
+                    && !matches!(prev, 't' | 'c' | 's' | 'x')
+                {
+                    groups.push((start, start + 1, 1));
+                    groups.push((start + 1, i, 1));
+                } else if had_non_ascii && span_len == 2 && pair != "ai" && pair != "au" && pair != "ee" && pair != "oo" && pair != "aa" {
+                    // In IAST/Indic transliteration, adjacent non-diphthong vowels are separate syllables (e.g. "rāma-ā").
+                    groups.push((start, start + 1, if norm_long[start] { 2 } else { 1 }));
+                    groups.push((start + 1, i, if norm_long[start + 1] { 2 } else { 1 }));
+                } else {
+                    if span_len >= 2 && (pair == "ai" || pair == "au" || pair == "aa" || pair == "ee" || pair == "oo") {
+                        weight = 2;
+                    }
+                    groups.push((start, i, weight));
+                }
             } else {
-                groups.push((start, i));
+                groups.push((start, i, weight));
             }
         } else {
             i += 1;
         }
     }
 
-    if groups.len() > 1 {
+    // Only apply English silent-'e' / '-ed' / '-es' stripping to pure ASCII words.
+    if !had_non_ascii && groups.len() > 1 {
         let last = *groups.last().unwrap();
-        let ends_le = chars.len() >= 3
-            && chars[chars.len() - 2] == 'l'
-            && chars[chars.len() - 1] == 'e'
-            && !is_vowel(chars[chars.len() - 3]);
-        if last.0 == chars.len() - 1 && chars.ends_with(&['e']) && !ends_le {
+        let ends_le = norm_chars.len() >= 3
+            && norm_chars[norm_chars.len() - 2] == 'l'
+            && norm_chars[norm_chars.len() - 1] == 'e'
+            && !is_vowel_ascii(norm_chars[norm_chars.len() - 3]);
+        if last.0 == norm_chars.len() - 1 && norm_chars.ends_with(&['e']) && !ends_le {
             groups.pop();
-        } else if last.1 == chars.len()
+        } else if last.1 == norm_chars.len()
             && (low.ends_with("es") || low.ends_with("ed"))
             && !(low.ends_with("ted") || low.ends_with("ded"))
             && !(low.ends_with("ses")
@@ -148,19 +330,23 @@ pub fn word_syllables(raw_word: &str) -> Vec<Syllable> {
 
     let count = groups.len().max(1);
     if count == 1 {
+        let w = groups.first().map(|g| g.2).unwrap_or(1);
         return vec![Syllable {
-            text: core,
-            stressed: !is_function_word(&low),
+            text: disp_full,
+            stressed: had_non_ascii || !is_function_word(&low),
             is_word_start: true,
+            weight: w,
         }];
     }
 
-    // Simple primary stress heuristic for multisyllabic words.
-    let stress_idx = if low.starts_with("be")
+    let stress_idx = if had_non_ascii {
+        // In Indic/IAST lyrics, prefer the first long vowel (ā/ī/ū/ē/ō/ai/au), else syllable 0.
+        groups.iter().position(|g| g.2 >= 2).unwrap_or(0)
+    } else if low.starts_with("be")
         || low.starts_with("re")
         || low.starts_with("un")
         || low.starts_with("de")
-        || low.starts_with("a") && count == 2
+        || (low.starts_with('a') && count == 2)
     {
         1.min(count - 1)
     } else if low.ends_with("tion") || low.ends_with("sion") || low.ends_with("ic") {
@@ -174,33 +360,49 @@ pub fn word_syllables(raw_word: &str) -> Vec<Syllable> {
         let prev_end = groups[g - 1].1;
         let next_start = groups[g].0;
         let cons = next_start.saturating_sub(prev_end);
-        let mut cut = prev_end + if cons >= 2 { cons - 1 } else { 0 };
-        cut = cut.min(core.len());
+        let cut = (prev_end + if cons >= 2 { cons - 1 } else { 0 }).min(norm_chars.len());
         cuts.push(cut);
     }
-    cuts.push(core.len());
+    cuts.push(norm_chars.len());
 
     let mut out = Vec::with_capacity(count);
     for idx in 0..count {
-        let a = cuts[idx].min(core.len());
-        let b = cuts[idx + 1].min(core.len());
-        let slice = if a < b { &core[a..b] } else { "" };
+        let a = cuts[idx].min(disp_chunks.len());
+        let b = cuts[idx + 1].min(disp_chunks.len());
+        let slice: String = if a < b {
+            disp_chunks[a..b].iter().map(|s| s.as_str()).collect()
+        } else {
+            String::new()
+        };
+        let weight = groups.get(idx).map(|g| g.2).unwrap_or(1);
         out.push(Syllable {
             text: if idx + 1 < count {
                 format!("{slice}-")
             } else {
-                slice.to_string()
+                slice
             },
             stressed: idx == stress_idx,
             is_word_start: idx == 0,
+            weight,
         });
     }
     out
 }
 
+fn is_spoken_section(header: &str) -> bool {
+    let low = header.to_ascii_lowercase();
+    low.contains("spoken")
+        || low.contains("unsung")
+        || low.contains("narration")
+        || low.contains("monologue")
+        || low.contains("antya vinnapamu")
+        || low.contains("dialogue")
+}
+
 pub fn parse_lyric_sections(text: &str) -> Vec<LyricSection> {
     let mut sections: Vec<LyricSection> = Vec::new();
     let mut cur: Option<LyricSection> = None;
+    let mut skip_section = false;
 
     for raw in text.replace('\r', "").lines() {
         let line = raw.trim();
@@ -213,30 +415,55 @@ pub fn parse_lyric_sections(text: &str) -> Vec<LyricSection> {
                     sections.push(prev);
                 }
             }
-            let name = inner.split(" - ").next().unwrap_or(inner).trim().to_string();
+            if is_spoken_section(inner) {
+                skip_section = true;
+                continue;
+            }
+            skip_section = false;
+            let name = inner
+                .split(" - ")
+                .next()
+                .and_then(|s| s.split(" — ").next())
+                .unwrap_or(inner)
+                .trim()
+                .to_string();
             cur = Some(LyricSection {
                 name,
                 lines: Vec::new(),
             });
             continue;
         }
-        let mut syllables = Vec::new();
-        for w in line.split_whitespace() {
-            syllables.extend(word_syllables(w));
-        }
-        if syllables.is_empty() {
+        if skip_section {
             continue;
         }
-        if cur.is_none() {
-            cur = Some(LyricSection {
-                name: "Verse".to_string(),
-                lines: Vec::new(),
+        // Ignore standalone stage directions like "(soft smile, pausing briefly)".
+        if line.starts_with('(') && line.ends_with(')') {
+            continue;
+        }
+        // Split Carnatic/bhajan caesura bars (`|`) into separate phrase lines.
+        for piece in line.split('|') {
+            let clean = piece.trim().trim_matches('…').trim_end_matches("...").trim();
+            if clean.is_empty() {
+                continue;
+            }
+            let mut syllables = Vec::new();
+            for w in clean.split_whitespace() {
+                syllables.extend(word_syllables(w));
+            }
+            if syllables.is_empty() {
+                continue;
+            }
+            if cur.is_none() {
+                cur = Some(LyricSection {
+                    name: "Verse".to_string(),
+                    lines: Vec::new(),
+                });
+            }
+            cur.as_mut().unwrap().lines.push(LyricLine {
+                text: clean.to_string(),
+                syllables,
             });
         }
-        cur.as_mut().unwrap().lines.push(LyricLine {
-            text: line.to_string(),
-            syllables,
-        });
     }
     if let Some(prev) = cur {
         if !prev.lines.is_empty() {
@@ -246,7 +473,7 @@ pub fn parse_lyric_sections(text: &str) -> Vec<LyricSection> {
     sections
 }
 
-fn dp_align_lines_to_phrases(
+pub(crate) fn dp_align_lines_to_phrases(
     lines: &[LyricLine],
     phrases: &[&Phrase],
 ) -> Vec<(usize, usize, usize, usize)> {
@@ -473,7 +700,6 @@ pub fn match_lyrics_to_score(
                 flags.push(format!("DENSE_PHRASE ({syl_per_sec:.1} syl/s)"));
             }
 
-            // Check stressed syllables landing on weak beats while unstressed land on strong beats.
             let mut offbeat_stress = 0usize;
             for (syl, note) in syls.iter().zip(notes.iter()) {
                 if !syl.is_word_start && syl.stressed && !note.is_strong_beat {
@@ -535,6 +761,25 @@ mod tests {
         assert_eq!(word_syllables("tonight").len(), 2);
         assert_eq!(word_syllables("every").len(), 2);
         assert_eq!(word_syllables("home").len(), 1);
+    }
+
+    #[test]
+    fn counts_iast_and_splits_caesura_and_skips_spoken() {
+        assert_eq!(word_syllables("Baṇṭu").len(), 2);
+        assert_eq!(word_syllables("sēva").len(), 2);
+        assert_eq!(word_syllables("nāku").len(), 2);
+        assert_eq!(word_syllables("nīyavayya").len(), 4);
+        assert_eq!(word_syllables("rāma").len(), 2);
+        assert_eq!(word_syllables("hanumantuḍu").len(), 5);
+        assert_eq!(word_syllables("rāma")[0].weight, 2);
+
+        let secs = parse_lyric_sections(
+            "[Pallavi]\nBaṇṭu sēva nāku | nīyavayya rāma\n(smile softly)\n[Antya Vinnapamu — Closing Spoken Plea]\nThis should be skipped\n",
+        );
+        assert_eq!(secs.len(), 1);
+        assert_eq!(secs[0].lines.len(), 2);
+        assert_eq!(secs[0].lines[0].syllables.len(), 6);
+        assert_eq!(secs[0].lines[1].syllables.len(), 6);
     }
 
     #[test]
