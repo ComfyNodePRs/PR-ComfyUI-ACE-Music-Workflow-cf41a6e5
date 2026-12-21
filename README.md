@@ -264,6 +264,10 @@ Transcribes the generated audio back to ABC with the Rust YIN engine and compare
   - `ace_music_v1_flash_int8_convrot.safetensors` (6.92 GB) — [Comfy-Org/ACE-Music-V1-Flash](https://huggingface.co/Comfy-Org/ACE-Music-V1-Flash)
   - *(Optional, non-commercial CC-BY-NC-4.0)* `yue2_3b_int8_convrot.safetensors` (3.96 GB) — [Comfy-Org/YuE2](https://huggingface.co/Comfy-Org/YuE2)
 
+### Prebuilt Releases (No Rust Toolchain Needed)
+
+Download the prebuilt `abi3-py310` bundle for **macOS (arm64)**, **Linux (x86_64)**, or **Windows (x86_64)** from [Releases](https://github.com/babureddy-h/ComfyUI-ACE-Music-Workflow/releases), extract it into `ComfyUI/custom_nodes/comfyui-ace-music-studio/`, and restart ComfyUI. (Works on Python 3.10–3.14.)
+
 ### Build, Test & Install (macOS / Linux)
 
 ```bash

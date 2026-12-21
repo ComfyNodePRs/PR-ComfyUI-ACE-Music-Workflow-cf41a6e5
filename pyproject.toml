@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "comfyui-ace-music-studio"
-version = "0.1.0"
+version = "0.2.0"
 description = "ComfyUI custom nodes for ACE Music audio-to-score, MIDI-to-ABC, and lyric-to-melody alignment with a Rust/PyO3 backend."
 readme = "README.md"
 license = { file = "LICENSE" }
