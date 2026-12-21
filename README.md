@@ -32,9 +32,9 @@ Why split Rust and Python?
 
 ## Node Graph & Wiring Structure
 
-![Node Graph and Wiring Diagram](docs/images/node-structure.svg)
+[![Node Graph and Wiring Structure](docs/images/node-structure.jpg)](docs/images/node-structure.jpg)
 
-*High-resolution schematic of [`workflows/ace_audio_to_score_native_stream.json`](workflows/ace_audio_to_score_native_stream.json) showing all 4 stages including **Align ABC Score to Lyrics**, bundled **Enhanced Score Roll**, **Native Stream Generate**, **Save Audio to Folder**, and **Compare Output vs Sample Score** (`ace_audio_to_score_pipeline.json` uses the same front-end with a batch KSampler + optional YuE2 path).*
+*Live full-resolution screenshot (`2000×1191` — click to view full size) of [`workflows/ace_audio_to_score_native_stream.json`](workflows/ace_audio_to_score_native_stream.json) showing all 4 stages including **Align ABC Score to Lyrics**, bundled **Enhanced Score Roll**, **Native Stream Generate**, **Save Audio to Folder**, and **Compare Output vs Sample Score** (`ace_audio_to_score_pipeline.json` uses the same front-end with a batch KSampler + optional YuE2 path). Vector schematic: [`docs/images/node-structure.svg`](docs/images/node-structure.svg).*
 
 ---
 
@@ -404,7 +404,8 @@ ComfyUI-ACE-Music-Workflow/
 └── docs/images/
     ├── benefits-comparison.svg                    # Pictorial benefits vs. stock ACE Music
     ├── architecture.svg                           # System architecture diagram
-    └── node-structure.svg                         # Node graph & wiring schematic
+    ├── node-structure.jpg                         # Full-resolution live ComfyUI node graph screenshot
+    └── node-structure.svg                         # Vector node graph & wiring schematic
 ```
 
 ---
