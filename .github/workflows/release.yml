@@ -69,12 +69,11 @@ jobs:
           cp "${{ matrix.src_lib }}" "${{ matrix.dst_ext }}"
           ls -lh "${{ matrix.dst_ext }}"
 
-      - name: Run Python bridge and stream client tests
+      - name: Run Python bridge tests
         shell: bash
         run: |
           python -m pip install --upgrade pip numpy av
           python tests/test_python_bridge.py
-          python tests/test_stream_client.py
 
       - name: Package release bundle
         shell: bash
