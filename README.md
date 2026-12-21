@@ -4,13 +4,16 @@
 [![Python](https://img.shields.io/badge/wrapper-Python%203.10%2B%20(abi3)-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![ComfyUI](https://img.shields.io/badge/ComfyUI-v0.49.0%2B-4fc3f7)](https://github.com/comfyanonymous/ComfyUI)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Status](https://img.shields.io/badge/status-beta%20%2F%20live%20testing-yellow)]()
+[![Status](https://img.shields.io/badge/status-live%20verified%20(M5%20Max)-brightgreen)]()
 
-**Audio-to-score, MIDI-to-ABC, and lyric-to-melody alignment nodes for [ComfyUI](https://github.com/comfyanonymous/ComfyUI) and ACE Music V1 Flash** — powered by a zero-DSP-dependency **Rust (`PyO3` abi3)** core with a thin **Python** node wrapper.
+**Audio-to-score, MIDI-to-ABC, Unicode/IAST lyric-to-score alignment, native in-process streaming, and melody-fidelity auditing for [ComfyUI](https://github.com/comfyanonymous/ComfyUI) and ACE Music V1 Flash** — powered by a zero-DSP-dependency **Rust (`PyO3` abi3)** core with a thin **Python** node wrapper, plus an **updated Score Roll editor patch** over upstream [ComfyUI-JanRT-ScoreRoll](https://github.com/JanRTstudio/ComfyUI-JanRT-ScoreRoll) `v0.2.0`.
 
-Turn your own vocal take or MIDI melody into an editable ABC score (`L:1/32`) with a matching YAML plan, check how well your lyrics fit every melodic phrase before spending GPU time, iterate on flagged lines with an optional local LLM, and hand the verified score straight to **JanRT Score Roll** and **ACE Music V1 Flash** (or **YuE2**).
+Turn your own vocal take or MIDI melody into an editable ABC score (`L:1/32`) with a matching YAML plan, **automatically adapt the score to fit your lyrics verbatim** (English, IAST transliterated Sanskrit/Telugu/Hindi, or Indic Unicode scripts), fine-tune pitch, note length, rest gaps, and **time signature / tala** inside the updated **Score Roll**, **stream audio live directly inside ComfyUI** (no external `ACE Music.app` needed), and automatically compare the generated song back against your sample score.
 
-> **Note:** Active beta — Rust DSP, MIDI parsing, ABC compatibility, and Python bridge tests are passing. End-to-end audio generation testing with downloaded checkpoints is next.
+> **Highlights:**
+> - **9 custom ComfyUI nodes** (`ACE Music Studio/*`) backed by compiled Rust (`_ace_music_core.abi3.so`)
+> - **Updated Score Roll Editor** (vs. upstream JanRT `v0.2.0`): adds **Meter / Time Signature** re-barring, **right-edge duration resizing**, **left-edge gap editing**, and **marquee box-select → `Close gaps`** ([apply patch](#install-the-updated-score-roll-editor))
+> - **Native in-process chunked live streaming** using the single loaded `ace_music_v1_flash_int8_convrot.safetensors` checkpoint — zero duplicate models in memory
 
 ---
 
@@ -29,7 +32,39 @@ Why split Rust and Python?
 
 ![Node Graph and Wiring Diagram](docs/images/node-structure.svg)
 
-*Vector schematic of the included starter workflow [`workflows/ace_audio_to_score_pipeline.json`](workflows/ace_audio_to_score_pipeline.json), showing exact socket names, types, and connections into JanRT Score Roll, JanRT Songwriter, and ComfyUI's native ACE Music V1 Flash nodes.*
+*Vector schematic of the base starter graph [`workflows/ace_audio_to_score_pipeline.json`](workflows/ace_audio_to_score_pipeline.json) (both `ace_audio_to_score_native_stream.json` and `ace_audio_to_score_pipeline.json` now also include **Align ABC Score to Lyrics** between Stages 1/2 → 3 and **Compare Output vs Sample Score** after Stage 4).*
+
+---
+
+## Enhanced Score Roll Editor (Updated vs. Upstream JanRT `v0.2.0`)
+
+This repository includes a clean MIT-attributed patch ([`patches/janrt-scoreroll-v0.2.0-enhanced.patch`](patches/janrt-scoreroll-v0.2.0-enhanced.patch)) that upgrades upstream [ComfyUI-JanRT-ScoreRoll `v0.2.0`](https://github.com/JanRTstudio/ComfyUI-JanRT-ScoreRoll) from basic pitch-only dragging into a full melodic timing, gap, and meter editor.
+
+| Feature | Upstream JanRT `v0.2.0` | **Updated in This Repo** |
+|---|---|---|
+| Transpose whole key (`Key − / +`) | Included | Included |
+| Tempo (`Tempo − / +`, BPM scaled in `plan`) | Included | Included |
+| Section major / minor flip | Included | Included |
+| Drag note body up / down (pitch) | Included | Included |
+| **Meter / Time Signature (`M:` + `plan` `timesignature:`)** | Not available | **Added** — presets (`2/4`, `3/4`, `4/4`, `5/4`, `6/4`, `7/4`, `3/8`, `5/8`, `6/8`, `7/8`, `9/8`, `10/8`, `12/8`, **Custom…**), `− / +` beat steppers, live grid redraw, and safe monophonic re-barring with barline ties while keeping `w:` lyrics 1:1 |
+| **Resize note duration (right edge)** | Not available | **Added** — drag a note's **right edge** left/right (`ew-resize`), live `s → s (+u)` ghost bar, `1/16` snap (`Shift` = fine `1/32`), safe clamp, teal right tick |
+| **Adjust gap / silence before a note (left edge)** | Not available | **Added** — drag a note's **left edge** left to shrink/remove rests (even multi-bar `z32` silence down to flush `0`), or right to insert/widen a rest; live amber preview & tick |
+| **Box-select notes + `Close gaps` button** | Not available | **Added** — drag a rectangle across empty space around 2+ notes, then click **`Close gaps (N)`** to collapse every rest gap between them in one click (`Esc` clears selection) |
+| **Stable note keys after timing edits** | Time-only keys | **Added** — tracks source note keys by `(voice, note_index)` so later pitch, duration, and gap edits never drift |
+| **Reset controls** | Pitch only | **Updated** — double-click resets pitch + duration + gap for that note; **Reset** reverts the entire score |
+
+### Install the Updated Score Roll Editor
+
+After installing upstream `ComfyUI-JanRT-ScoreRoll` into `ComfyUI/custom_nodes/ComfyUI-JanRT-ScoreRoll`, run:
+
+```bash
+chmod +x scripts/apply_scoreroll_patch.sh
+./scripts/apply_scoreroll_patch.sh
+```
+
+Then restart ComfyUI and press **Cmd+R** (macOS) or **Ctrl+R** (Windows/Linux). Re-running the script is safe and idempotent.
+
+*(Note: Scores containing tuplets, grace notes, broken rhythms, or bracket chords still update `M:` and `timesignature:` cleanly without rewriting barlines.)*
 
 ---
 
@@ -234,30 +269,83 @@ Transcribes the generated audio back to ABC with the Rust YIN engine and compare
 ```bash
 git clone https://github.com/babureddy-h/ComfyUI-ACE-Music-Workflow.git
 cd ComfyUI-ACE-Music-Workflow
-chmod +x scripts/build_and_link.sh
+chmod +x scripts/build_and_link.sh scripts/apply_scoreroll_patch.sh
 ./scripts/build_and_link.sh
+./scripts/apply_scoreroll_patch.sh   # optional but recommended: upgrades JanRT Score Roll
 ```
 
 The build script:
 1. Runs pure-Rust unit tests (`cargo test --no-default-features`).
 2. Compiles the release PyO3 `abi3` shared library against `~/ComfyUI/.venv/bin/python` (override via `COMFY_DIR` or `PYTHON_BIN`).
-3. Installs `_ace_music_core.abi3.so` (uses `.cargo/config.toml` `-undefined dynamic_lookup` on macOS).
+3. Replaces `_ace_music_core.abi3.so` cleanly (`rm -f` before `cp` so macOS Apple Silicon code-signing stays valid).
 4. Runs end-to-end Python wrapper tests (`tests/test_python_bridge.py`).
 5. Symlinks the repo into `~/ComfyUI/custom_nodes/comfyui-ace-music-studio`.
 
-Restart ComfyUI and drag [`workflows/ace_audio_to_score_pipeline.json`](workflows/ace_audio_to_score_pipeline.json) onto the canvas.
+Restart ComfyUI and load one of the workflows:
+- **Recommended (live streaming, no external app):** [`workflows/ace_audio_to_score_native_stream.json`](workflows/ace_audio_to_score_native_stream.json)
+- **Batch rendering (native ComfyUI nodes):** [`workflows/ace_audio_to_score_pipeline.json`](workflows/ace_audio_to_score_pipeline.json)
 
 ---
 
-## Step-by-Step Workflow Usage
+## Detailed Step-by-Step Guide (Novice-Friendly)
 
-1. **Stage 1 — Extract or import the score:** Load a dry vocal take in **Load Audio** (or un-bypass **MIDI File to ABC Score** and enter a `.mid` file placed in `ComfyUI/input/`).
-2. **Stage 2 — Inspect origin & check lyric fit:** Leave **JanRT Score Roll** set to `stop_at_this_node = yes` and press **Run**. Read:
-   - **Extraction Report** (detected BPM, key correlation, voiced %, confidence)
-   - **Score Structure & Phrase Targets** (exact note count per phrase)
-   - **Lyric Fit & Mismatch Report** (flagged bars + `fit_score`)
-3. **Stage 3 — Adjust lyrics & tune:** Edit mismatched lines directly in **JanRT Songwriter** (or paste **LLM Rewrite Prompt** with `write_with_llm = yes` if you have `llama.cpp` configured). Audition the melody on piano inside **Score Roll** — shift key, tempo, section major/minor, or drag individual notes.
-4. **Stage 4 — Render the track:** Flip `stop_at_this_node = no` on **Score Roll** and press **Run**. ACE Music V1 Flash synthesizes 48 kHz stereo audio (`audio/ace_studio.mp3`), and **Score Roll** plays it back synced to the piano roll (`Sound: Song`).
+### 1. Choose & Load Your Workflow
+1. Launch ComfyUI and open it in your browser.
+2. Open the **Workflows** menu on the left sidebar (or drag a `.json` file from `workflows/` onto the canvas).
+3. Pick **`ace_audio_to_score_native_stream.json`** to hear live audio chunks while ComfyUI generates using your single loaded checkpoint (**no `ACE Music.app` required**).
+
+### 2. Stage 1 — Load Your Song & Extract the Score
+1. In the blue **Stage 1** box, click **Load Audio** → choose a **vocal-only** WAV/FLAC/MP3 file (full orchestral/band mixes make monophonic YIN pitch tracking hop between instruments).
+   - *Tip:* Already have a `.mid` file from Basic Pitch or a DAW? Select **MIDI File to ABC Score (Rust)**, press **Ctrl+B** (un-bypass), and enter its filename inside `ComfyUI/input/`.
+2. Leave `bpm_override = 0.0` and `key_override = auto` unless you already know the exact BPM/key.
+3. For a preview-only pass first, set **Score Roll → `stop_at_this_node` = `yes: preview only`** and click **Run**. Check:
+   - **Extraction Report** — look for a healthy `voiced frames %` and `mean pitch confidence`.
+   - **Score Structure & Phrase Targets** — shows detected key, BPM, meter, and phrase lengths.
+
+### 3. Stage 2 — Add Lyrics & Auto-Align the Score
+1. In the teal **Stage 2** box (**JanRT Songwriter**):
+   - Paste your **caption** (musical style, instruments, vocal gender/mood, tempo cues — e.g. *warm acoustic bhajan, expressive male vocal, tanpura and soft tabla*).
+   - Paste your **lyrics** using plain section tags like `[Verse 1]`, `[Chorus]`, `[Pallavi]`, `[Charanam]`. Both English and **IAST / Indic Unicode** lyrics (e.g. `Baṇṭu sēva nāku | nīyavayya rāma`) are counted accurately; `|` splits musical phrases and spoken/stage-direction lines are skipped.
+   - Make sure your lyrics cover **all sung sections** detected in Stage 1 so extra phrases aren't collapsed onto one line.
+2. **Lyric-to-Score Fit Checker** reports raw mismatches before adjustment.
+3. **Align ABC Score to Lyrics (Rust)** automatically adapts the **ABC score** — **without changing a single word of your lyrics**:
+   - `split_and_merge` (default): splits long notes (and stretches past `1/32` if a line is denser than the melody) and merges stutter fragments while keeping up to `max_melisma_per_phrase` sustained vowel notes.
+   - `split_only`: expands notes only, never merges.
+   - `report_only`: passes the raw score through unchanged.
+   - Check **Score Alignment Report** to confirm `fit_before → fit_after` improved. The aligned score (with standard `w:` syllable lines) flows straight into **Stage 3 (Score Roll)**.
+
+### 4. Stage 3 — Edit & Preview in the Updated Score Roll
+Inside the purple **Score Roll** card, press **Play** to audition the piano preview, then fine-tune anything using these exact controls:
+
+| Goal | Exact Action | Visual Indicator |
+|---|---|---|
+| **Change pitch of one note** | Drag the note's **middle body** up or down (you hear each semitone live) | White tick on left edge |
+| **Make a note longer or shorter** | Drag the note's **right edge** right (longer) or left (shorter); snaps to `1/16`, hold **`Shift`** for `1/32` | Teal right-edge tick + `0.50s → 0.75s (+4u)` ghost bar |
+| **Shrink, remove, or add a gap before a note** | Drag the note's **left edge** left (shrink/close rest down to flush `0`, even across multi-bar `z32` rests) or right (add/widen silence); hold **`Shift`** for `1/32` | Amber left-edge tick + `Gap 0.50s → 0.00s (flush)` preview |
+| **Remove all gaps between several notes** | Drag a **rectangle** over empty space around 2+ notes, then click **`Close gaps (N)`** in the toolbar (`Esc` cancels selection) | Lavender outline around selected notes |
+| **Change time signature / tala** | Use the **Meter** dropdown (`2/4`, `3/4`, `4/4`, `5/4`, `6/4`, `7/4`, `3/8`, `5/8`, `6/8`, `7/8`, `9/8`, `10/8`, `12/8`, or **Custom…**) or `− / +` buttons | Amber meter readout, instant grid redraw, re-barred ABC + synced `plan` `timesignature:` |
+| **Transpose whole song** | Click **Key `−` / `+`** (semitones) | Amber `Ab → Bb` readout |
+| **Change tempo** | Click **Tempo `−` / `+`** (±5 BPM; updates `plan` too) | Amber BPM readout |
+| **Flip a section major ↔ minor** | Click a section pill below the canvas | Colored section button |
+| **Undo one note** | **Double-click** that note (resets its pitch, length, and gap) | Ticks disappear |
+| **Undo everything** | Click **Reset** in the toolbar | Reverts to Stage 2 score |
+
+*Tip:* Click empty space (without dragging) to jump the playhead; scroll the mouse wheel over the roll to pan horizontally.
+
+### 5. Stage 4 — Generate (Live Stream), Save & Auto-Verify Tune Match
+1. Flip **Score Roll → `stop_at_this_node` = `no: make the song`**.
+2. In **Native Stream Generate (ComfyUI Only)**:
+   - Turn **`streaming = true`** and **`live_listen = true`** to hear 48 kHz stereo chunks play in the node right as they decode.
+   - Start with `steps = 6–8` and `chunk_seconds = 8.0` for fast streaming.
+   - *Note on seeds:* ACE Music V1 Flash does **not** derive a matching seed from your audio — seeds simply control variation; tune adherence comes from your aligned ABC score, `plan`, and lyrics.
+3. In **Save Audio to Folder**:
+   - Enter a subfolder name (e.g. `my_songs`) inside ComfyUI's output folder, or an absolute path allowlisted in your gitignored local `config.json`.
+   - Choose `mp3` (with bitrate), `wav`, or `flac`. Check **Saved Audio Path** for the exact file written (auto-numbered so past takes aren't overwritten).
+4. Click **Run**. When generation finishes:
+   - **Tune Match Report (Sample vs Output)** automatically transcribes your generated audio back to ABC and grades it against Stage 3's score (`STRONG MATCH` ≥ 75, `PARTIAL MATCH` 50–75, `OFF-TUNE / DIVERGED` < 50), reporting key shift, pitch-class similarity, contour correlation, interval LCS match, tempo ratio, and duration.
+   - Click **Sound: Song** inside **Score Roll** to play the finished track synced with the piano roll.
+
+> **Apple Silicon tip:** Launch ComfyUI with `--gpu-only` so `AceMusicFlashTextEncoder` stays on Metal (`mps`) instead of falling back to CPU.
 
 ---
 
@@ -265,25 +353,41 @@ Restart ComfyUI and drag [`workflows/ace_audio_to_score_pipeline.json`](workflow
 
 ```text
 ComfyUI-ACE-Music-Workflow/
-├── .cargo/config.toml                       # macOS dynamic_lookup linker flags for PyO3
-├── Cargo.toml / Cargo.lock                  # Rust cdylib crate (pyo3 0.30, abi3-py310)
-├── pyproject.toml                           # maturin / Python package metadata
-├── __init__.py                              # ComfyUI node entrypoint
-├── nodes.py                                 # Thin Python ComfyUI node wrappers
+├── .cargo/config.toml                             # macOS dynamic_lookup linker flags for PyO3
+├── Cargo.toml / Cargo.lock                        # Rust cdylib crate (pyo3 0.30, abi3-py310)
+├── pyproject.toml                                 # maturin / Python package metadata
+├── config.example.json                            # Allowlist template for external save folders
+├── __init__.py                                    # ComfyUI node entrypoint & web assets
+├── nodes.py                                       # 9 Python ComfyUI node wrappers & stream routes
+├── native_stream.py                               # In-process chunked streaming (no external app)
+├── stream_client.py                               # Optional loopback bridge for ACE Music.app
+├── web/stream_player.js                           # Live Web Audio PCM streaming widget
 ├── src/
-│   ├── lib.rs                               # PyO3 module (_ace_music_core)
-│   ├── types.rs                             # Shared structs & key-signature helpers
-│   ├── audio.rs                             # YIN F0 pitch tracker, note seg, BPM & key
-│   ├── midi.rs                              # Bounds-checked SMF 0/1 MIDI parser
-│   ├── abc.rs                               # L:1/32 ABC writer/parser & YAML plan emitter
-│   ├── lyrics.rs                            # Syllable/stress rules, DP aligner & flags
-│   └── report.rs                            # Reports & JSON note serializer
-├── scripts/build_and_link.sh                # Test, release build, and ComfyUI symlink
-├── tests/test_python_bridge.py              # End-to-end Python bridge tests
-├── workflows/ace_audio_to_score_pipeline.json  # Ready-to-load ComfyUI starter graph
+│   ├── lib.rs                                     # PyO3 module (_ace_music_core)
+│   ├── types.rs                                   # Shared structs & key-signature helpers
+│   ├── audio.rs                                   # YIN F0 pitch tracker, note seg, BPM & key
+│   ├── midi.rs                                    # Bounds-checked SMF 0/1 MIDI parser
+│   ├── abc.rs                                     # L:1/32 ABC writer/parser & YAML plan emitter
+│   ├── lyrics.rs                                  # English + IAST/Indic syllables, `|` split, DP fit
+│   ├── align.rs                                   # ABC score splitter/expander/merger + `w:` writer
+│   ├── compare.rs                                 # Sample-vs-output melody fidelity comparator
+│   └── report.rs                                  # Reports & JSON note serializer
+├── patches/
+│   └── janrt-scoreroll-v0.2.0-enhanced.patch      # Meter, duration resize, gaps, marquee Close gaps
+├── scripts/
+│   ├── build_and_link.sh                          # Test, release build, safe replace & symlink
+│   └── apply_scoreroll_patch.sh                   # Idempotent Score Roll upgrade patcher
+├── tests/
+│   ├── test_python_bridge.py                      # End-to-end Rust/Python node tests
+│   ├── test_native_stream.py                      # Ring buffer, crossfade & device-guard tests
+│   └── test_stream_client.py                      # Mock tests for ACE Music.app bridge
+├── workflows/
+│   ├── ace_audio_to_score_native_stream.json      # Primary workflow (native in-process streaming)
+│   ├── ace_audio_to_score_pipeline.json           # Batch ComfyUI workflow
+│   └── ace_audio_to_score_streaming.json          # Legacy ACE Music.app bridge workflow
 └── docs/images/
-    ├── architecture.svg                     # System architecture diagram
-    └── node-structure.svg                   # Node graph & wiring schematic
+    ├── architecture.svg                           # System architecture diagram
+    └── node-structure.svg                         # Node graph & wiring schematic
 ```
 
 ---
@@ -292,23 +396,24 @@ ComfyUI-ACE-Music-Workflow/
 
 | Check | Status |
 |---|---|
-| Rust unit tests (`cargo test --no-default-features`) | **5 / 5 passed** (zero warnings) |
+| Rust unit tests (`cargo test --no-default-features`) | **11 / 11 passed** (DSP, MIDI, ABC, IAST lyrics, align/expand, compare) |
 | Release PyO3 extension (`rustc 1.100.1`, `pyo3 0.30.1`, macOS arm64) | Built cleanly (`_ace_music_core.abi3.so`) |
-| Python bridge tests (`tests/test_python_bridge.py`, Python `3.12.15`) | **Passed** (audio → ABC/plan, MIDI → ABC, score report, lyric matcher) |
-| JanRT Score Roll interop (`abc_tools.score_info` / `apply_edits` / `edit_plan`) | **Verified** (`C → D`, `120 → 100 BPM`, plan synced) |
-| ComfyUI `v0.49.0` node registration | **Verified** (all 4 nodes register cleanly) |
-| Live vocal + ACE Music checkpoint audio generation | *Pending checkpoint download* |
+| Python test suites (`test_python_bridge.py`, `test_native_stream.py`, `test_stream_client.py`) | **All passed** |
+| ComfyUI `v0.49.0` node registration | **9 / 9 nodes registered live** |
+| Live native in-process streaming (M5 Max MPS, no `ACE Music.app`) | **Verified** — 10s cold (`39.72s`), 10s warm (`32.60s`), 16s 4-chunk (`34.18s`), `/ace_studio/native_pcm` HTTP `200` |
+| Live `AlignScoreToLyrics` + `CompareScores` execution | **Verified** (`4.78s`, `STRONG MATCH 92.1/100` self-check; real full-mix audit `61.7/100 PARTIAL MATCH`) |
+| Enhanced Score Roll patch (`test_plan.py`, meter/re-bar, duration, gaps, `jsc` syntax, live `/janrt/scoreroll/apply`) | **Verified** (`4/4 → 7/8` ties + `w:`, `5.0s → 2.5s` gap collapse, HTTP `200`) |
 
 ---
 
 ## Current Limitations & Roadmap
 
-- **Monophonic extraction (`audio.rs`):** YIN tracks a single dominant pitch line. Full songs with drums/chords need vocal stem isolation first (planned: **Demucs** node integration).
-- **Syllable dictionary (`lyrics.rs`):** Uses a compact built-in exception table plus English vowel-group rules (planned: bundled offline **CMUdict** for exact lexical syllable & stress counts).
-- **Singing nuance on vibrato/breathy vocals:** Planned optional **Basic Pitch / RMVPE** neural transcription path feeding `AceStudioMidiToScore`.
-- **Optional YuE2 workflow:** Add `workflows/ace_audio_to_score_yue2.json` mirroring the ACE graph with `JanRTRenderWithYuE2` for reduced vocal fizz (non-commercial license).
-- **End-to-end validation:** Complete live testing with real vocal takes and downloaded ACE Music / YuE2 checkpoints, then add sample output media and a metadata-embedded workflow PNG.
+- **Monophonic extraction (`audio.rs`):** YIN tracks a single dominant pitch line. Full mixed songs drop voiced frames (e.g. ~26% on dense orchestral/bhajan mixes); isolate vocals with **Demucs** first (planned: optional **SheetSage2** integration in Stage 1).
+- **Token speed on Apple Silicon MPS:** ACE Music Flash generates ~15.5 tokens/sec (`25` tokens = 1s of audio), so streaming lets you hear chunk 1 while later chunks generate, though wall time is still slower than real time.
+- **English lexical stress (`lyrics.rs`):** Uses vowel-group rules + exception table for English (planned: offline **CMUdict**); IAST and Indic Unicode scripts already count aksharas/long vowels directly.
+- **Score Roll re-barring:** Runs cleanly on monophonic scores; polyphonic scores with chords, tuplets, or grace notes still update `M:` and `timesignature:` without rewriting existing barlines.
+- **Optional YuE2 workflow:** Add `workflows/ace_audio_to_score_yue2.json` mirroring the ACE graph with `JanRTRenderWithYuE2` (non-commercial license).
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Upstream model weights and third-party custom nodes carry their own licenses (ACE Music V1 Flash Community License; YuE2 CC-BY-NC-4.0 non-commercial; JanRT nodes MIT).
+MIT — see [LICENSE](LICENSE). Upstream model weights and third-party custom nodes carry their own licenses (ACE Music V1 Flash Community License; YuE2 CC-BY-NC-4.0 non-commercial; JanRT Score Roll & Songwriter MIT — Score Roll patch derived from `JanRTstudio/ComfyUI-JanRT-ScoreRoll` `v0.2.0`).

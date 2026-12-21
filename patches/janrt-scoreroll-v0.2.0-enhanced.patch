@@ -1,0 +1,972 @@
+diff --git a/abc_tools.py b/abc_tools.py
+index c5e98bc..b6a9a03 100644
+--- a/abc_tools.py
++++ b/abc_tools.py
+@@ -14,6 +14,209 @@ target mode's own triads and sevenths. Chords that are not in the source key are
+ """
+ import json
+ import re
++from fractions import Fraction
++
++ALLOWED_METER_DENS = (1, 2, 4, 8, 16, 32)
++
++
++def _parse_meter(value):
++    if not value:
++        return None
++    s = {"C": "4/4", "C|": "2/2"}.get(str(value).strip(), str(value).strip())
++    m = re.match(r"^(\d{1,2})\s*/\s*(\d{1,2})$", s)
++    if not m:
++        return None
++    num, den = int(m.group(1)), int(m.group(2))
++    if not (1 <= num <= 32) or den not in ALLOWED_METER_DENS:
++        return None
++    return (num, den)
++
++
++def _format_abc_len(units):
++    fr = Fraction(units).limit_denominator(16)
++    if fr <= 0:
++        return "1"
++    if fr.denominator == 1:
++        return "" if fr.numerator == 1 else str(fr.numerator)
++    if fr.numerator == 1 and fr.denominator == 2:
++        return "/"
++    return f"{fr.numerator}/{fr.denominator}"
++
++
++def _rebar_abc(abc, num, den, gap_offsets=None, note_keys=None):
++    """Apply optional per-note preceding rest (`gap_offsets` keyed by `note_keys` in score order)
++    and safely re-bar simple monophonic L:-unit ABC voices onto M:num/den bar grid.
++    Falls back untouched when tuplets, broken rhythms, chords, or grace groups are present."""
++    gap_offsets = gap_offsets or {}
++    note_keys = note_keys or []
++    lines = abc.replace("\r", "").split("\n")
++    head_lines = []
++    body_start = len(lines)
++    l_str = ""
++    for i, line in enumerate(lines):
++        head_lines.append(line)
++        f = FIELD.match(line.strip())
++        if f:
++            if f.group(1) == "L":
++                l_str = f.group(2).strip()
++            if f.group(1) == "K":
++                body_start = i + 1
++                break
++    lm = re.match(r"\s*(\d+)\s*/\s*(\d+)", l_str or "")
++    unit_q = (int(lm.group(1)) / int(lm.group(2)) if lm else (1 / 16 if num / den < 0.75 else 1 / 8)) * 4
++    bar_units_f = (num / den * 4.0) / unit_q
++    bar_units = int(round(bar_units_f))
++    if bar_units <= 0 or abs(bar_units - bar_units_f) > 1e-4:
++        return abc  # non-integer bar grid: keep existing barlines, M: header is already updated
++
++    body_lines = lines[body_start:]
++    # Abort rebar cleanly if polyphonic chords, tuplets, grace groups, or broken rhythms exist.
++    for bl in body_lines:
++        bs = bl.strip()
++        if not bs or bs.startswith("%") or FIELD.match(bs):
++            continue
++        if any(ch in bs for ch in ("(", "{", "}", "<", ">", '"')) or re.search(r"\[[A-Ga-g^=_]", bs):
++            return abc
++
++    # Parse body into ordered events per section/voice, preserving w: words 1:1 with non-tied notes.
++    tok_re = re.compile(r"(\^\^|__|\^|_|=)?([A-Ga-gzxZX])([,']*)(\d*/*\d*)(-?)")
++    out = list(head_lines)
++    w_queue = []
++    cur_sec_tokens = []
++    note_cursor = [0]
++
++    def flush_tokens(tokens, words):
++        if not tokens:
++            return
++        # Merge consecutive tied notes of identical pitch before splitting at new barlines.
++        merged = []
++        pending_tie = False
++        for is_rest, pitch_tok, units, has_tie, raw_tok in tokens:
++            if not is_rest and pending_tie and merged and not merged[-1][0] and merged[-1][1] == pitch_tok:
++                merged[-1][2] += units
++                merged[-1][3] = has_tie
++            else:
++                merged.append([is_rest, pitch_tok, units, has_tie, raw_tok])
++            pending_tie = has_tie and not is_rest
++        # Collapse consecutive rests and apply preceding-gap deltas keyed by each non-tied note's source key.
++        if gap_offsets:
++            adjusted = []
++            for item in merged:
++                is_rest, pitch_tok, units, has_tie, raw_tok = item
++                if is_rest:
++                    if adjusted and adjusted[-1][0]:
++                        adjusted[-1][2] += units
++                    else:
++                        adjusted.append([True, "z", units, False, "z"])
++                    continue
++                nk = note_keys[note_cursor[0]] if note_cursor[0] < len(note_keys) else None
++                note_cursor[0] += 1
++                delta = float(gap_offsets.get(nk, 0.0)) if nk else 0.0
++                if abs(delta) > 1e-6:
++                    if adjusted and adjusted[-1][0]:
++                        new_u = adjusted[-1][2] + delta
++                        if new_u > 1e-6:
++                            adjusted[-1][2] = new_u
++                        else:
++                            adjusted.pop()
++                    elif delta > 1e-6:
++                        adjusted.append([True, "z", delta, False, "z"])
++                adjusted.append(item)
++            merged = adjusted
++        w_idx = 0
++        bar_pos = 0
++        bars_in_line = 0
++        line_buf = []
++        line_words = []
++
++        def emit_line():
++            nonlocal bars_in_line, line_buf, line_words
++            if line_buf:
++                out.append(" ".join(line_buf))
++                if line_words:
++                    out.append("w: " + " ".join(line_words))
++                line_buf = []
++                line_words = []
++                bars_in_line = 0
++
++        for is_rest, pitch_tok, total_u, _tie, _raw in merged:
++            rem = total_u
++            first_piece = True
++            while rem > 1e-6:
++                room = bar_units - bar_pos
++                chunk = min(rem, room)
++                ln_txt = _format_abc_len(chunk)
++                tie = "-" if (not is_rest and rem - chunk > 1e-6) else ""
++                line_buf.append(f"{pitch_tok}{ln_txt}{tie}")
++                if not is_rest and first_piece and w_idx < len(words):
++                    line_words.append(words[w_idx])
++                    w_idx += 1
++                first_piece = False
++                bar_pos += chunk
++                rem -= chunk
++                if bar_pos >= bar_units - 1e-6:
++                    line_buf.append("|")
++                    bar_pos = 0
++                    bars_in_line += 1
++                    if bars_in_line >= 4:
++                        emit_line()
++        if bar_pos > 1e-6:
++            pad = bar_units - bar_pos
++            line_buf.append(f"z{_format_abc_len(pad)} |")
++        emit_line()
++
++    def parse_len(ls):
++        if not ls:
++            return 1.0
++        m = re.match(r"^(\d*)(/*)(\d*)$", ls)
++        if not m:
++            return 1.0
++        n_s, sl, d_s = m.groups()
++        v = float(int(n_s)) if n_s else 1.0
++        if sl:
++            v /= float(int(d_s)) if d_s else float(2 ** len(sl))
++        return v
++
++    for bl in body_lines:
++        bs = bl.strip()
++        if not bs:
++            continue
++        f = FIELD.match(bs)
++        if f and f.group(1) == "w":
++            w_queue.extend(f.group(2).split())
++            continue
++        if bs.startswith("%") or (f and f.group(1) in "VKQ"):
++            flush_tokens(cur_sec_tokens, w_queue)
++            cur_sec_tokens = []
++            w_queue = []
++            out.append(bl)
++            continue
++        if f:
++            out.append(bl)
++            continue
++        i = 0
++        while i < len(bs):
++            c = bs[i]
++            if c.isspace() or c in "|:":
++                i += 1
++                continue
++            m = tok_re.match(bs, i)
++            if m:
++                acc, letter, marks, ls, tie = m.groups()
++                is_rest = letter in "zxZX"
++                if letter in "ZX":
++                    units = parse_len(ls) * bar_units
++                    ptok = "z"
++                else:
++                    ptok = f"{acc or ''}{letter}{marks}"
++                    units = parse_len(ls)
++                if not is_rest or units > 0:
++                    cur_sec_tokens.append((is_rest, ptok, units, bool(tie), m.group(0)))
++                i = m.end()
++                continue
++            i += 1
++    flush_tokens(cur_sec_tokens, w_queue)
++    return "\n".join(out)
+ 
+ LETTERS = "CDEFGAB"
+ LETTER_PC = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+@@ -141,7 +344,11 @@ class Editor:
+         self.bpm = self.edits.get("bpm")
+         self.section_modes = {int(k): v for k, v in (self.edits.get("sections") or {}).items() if v in ("minor", "major")}
+         self.note_offsets = {k: int(v) for k, v in (self.edits.get("notes") or {}).items() if v and int(v)}
++        self.dur_offsets = {k: float(v) for k, v in (self.edits.get("durations") or {}).items() if v and abs(float(v)) > 1e-6}
++        self.gap_offsets = {k: float(v) for k, v in (self.edits.get("gaps") or {}).items() if v and abs(float(v)) > 1e-6}
++        self.meter_override = _parse_meter(self.edits.get("meter"))
+         self.unit_q, self.bar_q = 0.5, 4.0
++        self.meter = (4, 4)
+         self.seen = []                      # note keys in score order (tests, and the node's hit check)
+ 
+     # ---- note mapping
+@@ -225,6 +432,7 @@ class Editor:
+         voices = {}
+         cur = None
+         src_bpm = None
++        src_meter = None
+ 
+         def voice(name):
+             if name not in voices:
+@@ -250,8 +458,16 @@ class Editor:
+                     self.key_src, self.key_dst = key_src, key_dst
+                     head_done = True
+                     continue
+-                if f and f.group(1) in "ML":
+-                    self._timing(f.group(1), f.group(2))
++                if f and f.group(1) == "M":
++                    src_meter = f.group(2)
++                    if self.meter_override:
++                        m_txt = f"{self.meter_override[0]}/{self.meter_override[1]}"
++                        line = f"M:{m_txt}"
++                        self._timing("M", m_txt)
++                    else:
++                        self._timing("M", f.group(2))
++                elif f and f.group(1) == "L":
++                    self._timing("L", f.group(2))
+                 if f and f.group(1) == "Q":
+                     src_bpm = f.group(2)
+                     if self.bpm:
+@@ -291,12 +507,22 @@ class Editor:
+             if cur is None:
+                 cur = voice("Vocal")
+             out.append(self.music_line(line, cur, None))
++        if src_meter is None and self.meter_override:
++            for i, l in enumerate(out):
++                if l.startswith("K:"):
++                    out.insert(i, f"M:{self.meter_override[0]}/{self.meter_override[1]}")
++                    self._timing("M", f"{self.meter_override[0]}/{self.meter_override[1]}")
++                    break
+         if src_bpm is None and self.bpm:  # no Q: in the header: add one before K:
+             for i, l in enumerate(out):
+                 if l.startswith("K:"):
+                     out.insert(i, f"Q:1/4={int(self.bpm)}")
+                     break
+-        return "\n".join(out)
++        result = "\n".join(out)
++        if self.meter_override or self.dur_offsets or self.gap_offsets:
++            m_num, m_den = self.meter_override if self.meter_override else self.meter
++            result = _rebar_abc(result, m_num, m_den, gap_offsets=self.gap_offsets, note_keys=self.seen)
++        return result
+ 
+     def flip_at(self, v):
+         """minor/major switch of the section the voice's clock is in (by time, like the roll's section bands)."""
+@@ -464,10 +690,19 @@ class Editor:
+                         inner.append(s[j])
+                         j += 1
+                 out.append("[" + "".join(inner) + ("]" if e < len(s) else ""))
++                chord_key = f"{v['name']}@{v['t']:.3f}"
+                 mul, k = self._length(s, e + 1)
+-                out.append(s[e + 1:k])
+-                if first_len is not None:
+-                    v["last_d"] = self._advance(v, first_len * mul)
++                d_off = self.dur_offsets.get(chord_key, 0.0)
++                if d_off and first_len is not None:
++                    min_u = 1.0 if self.unit_q <= 0.25 else 0.25
++                    new_total = max(min_u, first_len * mul + d_off)
++                    new_mul = new_total / first_len
++                    out.append(_format_abc_len(new_mul))
++                    v["last_d"] = self._advance(v, new_total)
++                else:
++                    out.append(s[e + 1:k])
++                    if first_len is not None:
++                        v["last_d"] = self._advance(v, first_len * mul)
+                 v["tie"] = None
+                 i = k
+                 continue
+@@ -497,10 +732,18 @@ class Editor:
+                 d0 = m.groups()
+                 up = d0[1].upper()
+                 octave = (1 if d0[1] != up else 0) + d0[2].count("'") - d0[2].count(",")
++                note_key = f"{v['name']}@{v['t']:.3f}"
++                is_tie_cont = v["tie"] and v["tie"][0] == (octave * 7 + LETTERS.index(up)) and abs(v["tie"][3] - v["t"]) < 1e-6
+                 off = self._offset_at(v, octave * 7 + LETTERS.index(up))
+                 d, alt = self._note(m, v, flip, off, out)
+                 ln, j = self._length(s, m.end())
+-                out.append(s[m.end():j])
++                d_off = 0.0 if is_tie_cont else self.dur_offsets.get(note_key, 0.0)
++                if d_off:
++                    min_u = 1.0 if self.unit_q <= 0.25 else 0.25
++                    ln = max(min_u, ln + d_off)
++                    out.append(_format_abc_len(ln))
++                else:
++                    out.append(s[m.end():j])
+                 v["last_d"] = self._advance(v, ln)
+                 i = j
+                 if j < len(s) and s[j] == "-":
+@@ -534,9 +777,11 @@ def score_info(abc):
+     """Key, tempo, sections and length in seconds of a score, for the node's display and outputs."""
+     ed = Editor(abc, {})
+     ed.run()
++    m_num, m_den = getattr(ed, "meter", (4, 4))
+     return {"key": ed.key_src.name if hasattr(ed, "key_src") else "C",
+             "minor": bool(getattr(ed, "key_src", Key("C")).minor),
+             "major": bool(getattr(ed, "key_src", Key("C")).major),
++            "meter": f"{m_num}/{m_den}",
+             "bpm": tempo_bpm(abc), "sections": ed.sections, "seconds": round(score_seconds(abc), 2)}
+ 
+ 
+@@ -547,7 +792,7 @@ def apply_edits(abc, edits):
+         edits = json.loads(edits) if edits.strip() else {}
+     if not abc or not abc.strip():
+         return abc, {"key": "", "bpm": None, "sections": [], "seconds": 0.0}
+-    if not edits or not (edits.get("semitones") or edits.get("bpm") or edits.get("sections") or edits.get("notes")):
++    if not edits or not (edits.get("semitones") or edits.get("bpm") or edits.get("sections") or edits.get("notes") or edits.get("meter") or edits.get("durations") or edits.get("gaps")):
+         return abc, score_info(abc)
+     ed = Editor(abc, edits)
+     new = ed.run()
+@@ -679,26 +924,32 @@ def score_seconds(abc):
+                 continue
+             i += 1
+     return max(t.values(), default=0) * sec_per_q
+-
+-
+-def edit_plan(plan, before, after, edits, seconds):
+-    """Keep ACE's plan (bpm, keyscale, duration) in step with the edited score; Generate Music reads both.
+-    Measured 2026-12-14: score Q 76 -> 66 with the plan left at bpm 75 gave a song at about 72 BPM that did not line up
+-    with the score (17 of 65 windows); with the plan at 66 the song ran at 66 and lined up (65 of 65).
+-    The plan's bpm is scaled by the score's change, so a plan that counts in half time stays in half time."""
+-    if not plan or not edits or not (edits.get("semitones") or edits.get("bpm") or edits.get("sections")):
+-        return plan
+-    out = plan
+-    b0, b1 = before.get("bpm"), after.get("bpm")
+-    if b0 and b1 and abs(b1 - b0) > 1e-6:
+-        out = re.sub(r"(?mi)^(bpm:[ \t]*)(\d+(?:\.\d+)?)",
+-                     lambda m: m.group(1) + str(int(round(float(m.group(2)) * b1 / b0))), out, count=1)
+-    if edits.get("semitones") and after.get("key"):
+-        k = Key(after["key"])
+-        mode = " minor" if k.minor else " major" if k.major else " " + {"dor": "dorian", "phr": "phrygian", "lyd": "lydian",
+-                                                                         "mix": "mixolydian", "loc": "locrian"}.get(k.mode, "")
+-        name = k.letter + {"#": "♯", "b": "♭"}.get(k.alt_text, "") + mode.rstrip()
+-        out = re.sub(r"(?mi)^(keyscale:[ \t]*).*$", lambda m: m.group(1) + name, out, count=1)
+-    if abs((after.get("seconds") or 0) - (before.get("seconds") or 0)) > 0.5:
+-        out = re.sub(r"(?mi)^(duration:[ \t]*)(\d+(?:\.\d+)?)", lambda m: m.group(1) + str(int(round(seconds))), out, count=1)
+-    return out
++
++
++def edit_plan(plan, before, after, edits, seconds):
++    """Keep ACE's plan (bpm, keyscale, duration) in step with the edited score; Generate Music reads both.
++    Measured 2026-12-14: score Q 76 -> 66 with the plan left at bpm 75 gave a song at about 72 BPM that did not line up
++    with the score (17 of 65 windows); with the plan at 66 the song ran at 66 and lined up (65 of 65).
++    The plan's bpm is scaled by the score's change, so a plan that counts in half time stays in half time."""
++    if not plan or not edits or not (edits.get("semitones") or edits.get("bpm") or edits.get("sections") or edits.get("meter") or edits.get("durations") or edits.get("gaps")):
++        return plan
++    out = plan
++    b0, b1 = before.get("bpm"), after.get("bpm")
++    if b0 and b1 and abs(b1 - b0) > 1e-6:
++        out = re.sub(r"(?mi)^(bpm:[ \t]*)(\d+(?:\.\d+)?)",
++                     lambda m: m.group(1) + str(int(round(float(m.group(2)) * b1 / b0))), out, count=1)
++    if edits.get("semitones") and after.get("key"):
++        k = Key(after["key"])
++        mode = " minor" if k.minor else " major" if k.major else " " + {"dor": "dorian", "phr": "phrygian", "lyd": "lydian",
++                                                                         "mix": "mixolydian", "loc": "locrian"}.get(k.mode, "")
++        name = k.letter + {"#": "♯", "b": "♭"}.get(k.alt_text, "") + mode.rstrip()
++        out = re.sub(r"(?mi)^(keyscale:[ \t]*).*$", lambda m: m.group(1) + name, out, count=1)
++    if edits.get("meter") and after.get("meter"):
++        m_val = str(after["meter"])
++        if re.search(r"(?mi)^timesignature:[ 	]*", out):
++            out = re.sub(r"(?mi)^(timesignature:[ 	]*).*$", lambda m: m.group(1) + m_val, out, count=1)
++        else:
++            out = out.rstrip("\n") + f"\ntimesignature: {m_val}\n"
++    if abs((after.get("seconds") or 0) - (before.get("seconds") or 0)) > 0.5:
++        out = re.sub(r"(?mi)^(duration:[ \t]*)(\d+(?:\.\d+)?)", lambda m: m.group(1) + str(int(round(seconds))), out, count=1)
++    return out
+diff --git a/web/scoreroll.js b/web/scoreroll.js
+index e0e2c42..0e5fd60 100644
+--- a/web/scoreroll.js
++++ b/web/scoreroll.js
+@@ -204,7 +204,7 @@
+     chords.sort((a, b) => a.t - b.t);
+     for (let j = chords.length - 1; j > 0; j--) if (chords[j].name === chords[j - 1].name) chords.splice(j, 1);  // show changes only
+     chords.forEach((c, j) => { c.end = j + 1 < chords.length ? chords[j + 1].t : total; });
+-    const out = { meter, barQ, secPerQ, bpm, key: head.K, voices: {}, order, chords, sections, total };
++    const out = { meter, barQ, unitQ, secPerQ, bpm, key: head.K, voices: {}, order, chords, sections, total };
+     for (const n of order) out.voices[n] = voices[n].notes.filter(x => x.d > 1e-6).sort((a, b) => a.t - b.t);
+     return out;
+   }
+@@ -523,21 +523,34 @@
+       this.spr = { coolOrb: sprite(COOL, 96, true), warmOrb: sprite(WARM, 96, true), cool: sprite(COOL, 256), warm: sprite(WARM, 256) };
+       this.score = null;
+       this.marked = null;     // Set of note keys moved by hand: drawn with a small mark
+-      this.drag = null;       // { n, dp } while a note is dragged: drawn as a ghost at the new pitch
++      this.markedDur = null;  // Set of note keys resized horizontally: drawn with a right-edge tick
++      this.markedGap = null;  // Set of note keys whose preceding gap was edited: drawn with an amber left tick
++      this.selected = null;   // Set of selected note srcKeys (rectangle marquee selection)
++      this.selectBox = null;  // { x0, y0, x1, y1 } while drawing a marquee selection rectangle
++      this.drag = null;       // { n, dp, dt, edge } while a note is dragged or resized
+       this.pending = null;    // Map note key -> pitch: edits not in the song yet, drawn as dashed outlines
+     }
+     setPending(map) {         // call after setScore: also widens the pitch range so every outline is on screen
+       this.pending = map && map.size ? map : null;
+       if (this.pending) for (const p of this.pending.values()) { this.pmin = Math.min(this.pmin, p - 2); this.pmax = Math.max(this.pmax, p + 2); }
+     }
+-    hit(px, py) {             // the note under a point (canvas CSS pixels), or null
++    hit(px, py) {             // the note under a point (canvas CSS pixels), or null; returns edge: "end" | "body"
+       if (!this.score || this.view == null) return null;
+       const t = (px + this.view) / this.pps, tol = Math.max(this.lane / 2, 5);
+       let best = null, bd = 1e9;
+       for (const tr of this.tracks) for (const n of tr.notes) {
+-        if (t < n.s - 0.02 || t > n.e + 0.02) continue;
++        const xa = this.x(n.s), xb = this.x(n.e) - 1.5;
++        if (px < xa - 6 || px > xb + 6) continue;
+         const d = Math.abs(py - this.y(n.p));
+-        if (d <= tol && d < bd) { bd = d; best = { tr, n }; }
++        if (d <= tol && d < bd) {
++          bd = d;
++          const w = Math.max(2, xb - xa);
++          const edgeZone = w >= 18 ? 7 : w >= 6 ? Math.max(3, w * 0.3) : 0;
++          let edge = "body";
++          if (edgeZone > 0 && px <= xa + edgeZone) edge = "start";
++          else if (edgeZone > 0 && px >= xb - edgeZone) edge = "end";
++          best = { tr, n, edge };
++        }
+       }
+       return best;
+     }
+@@ -693,9 +706,21 @@
+           const dragged = this.drag && this.drag.n === n;
+           c.fillStyle = rgba(tr.color, dragged ? 0.15 : a);
+           roundRect(c, xa, yy, Math.max(2, xb - xa), nh, r); c.fill();
+-          if (this.marked && this.marked.has(n.key)) {             // moved by hand: a small bright tick on its left end
++          const nk = n.srcKey || n.key;
++          if (this.marked && this.marked.has(nk)) {                 // pitch moved by hand: bright left tick
+             c.fillStyle = 'rgba(255,255,255,0.85)'; c.fillRect(xa, yy - 1, 2, nh + 2);
+           }
++          if (this.selected && this.selected.has(nk)) {             // selected by marquee box
++            c.save(); c.strokeStyle = 'rgba(196,181,253,0.95)'; c.lineWidth = 1.5;
++            roundRect(c, xa - 0.5, yy - 0.5, Math.max(3, xb - xa) + 1, nh + 1, r); c.stroke(); c.restore();
++          }
++          if (this.markedGap && this.markedGap.has(nk)) {           // preceding gap adjusted: amber left tick
++            c.fillStyle = 'rgba(255,190,118,0.95)'; c.fillRect(xa, yy - 1, 2, nh + 2);
++          }
++          if (this.markedDur && this.markedDur.has(nk)) {           // duration resized by hand: teal right tick
++            const rw = Math.max(2, xb - xa);
++            c.fillStyle = 'rgba(110,231,196,0.95)'; c.fillRect(xa + rw - 2, yy - 1, 2, nh + 2);
++          }
+           const pend = this.pending && this.pending.get(n.key);
+           if (pend != null) {                                       // your edit, not in the song yet
+             const py = this.y(pend) - nh / 2;
+@@ -703,20 +728,72 @@
+             roundRect(c, xa + 0.5, py + 0.5, Math.max(2, xb - xa) - 1, nh - 1, r); c.stroke(); c.restore();
+           }
+           if (dragged) {
+-            const gy = this.y(n.p + this.drag.dp) - nh / 2;
+-            c.fillStyle = rgba(tr.color, 1);
+-            roundRect(c, xa, gy, Math.max(2, xb - xa), nh, r); c.fill();
+-            c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 1; c.stroke();
+-            c.font = `600 12px ${F}`; c.textBaseline = 'middle';
+-            const label = this.drag.dp ? `${pitchName(n.p)} → ${pitchName(n.p + this.drag.dp)}` : pitchName(n.p);
+-            const lw = c.measureText(label).width + 10, ly = gy + nh / 2 + (this.drag.dp >= 0 ? -16 : 16);
+-            c.fillStyle = 'rgba(14,13,18,0.85)'; roundRect(c, xa, ly - 9, lw, 18, 4); c.fill();
+-            c.fillStyle = '#fff'; c.fillText(label, xa + 5, ly + 0.5);
++            if (this.drag.edge === "start") {
++              const dt = this.drag.dt || 0, du = this.drag.du || 0;
++              const newS = Math.max(this.drag.minS || 0, n.s + dt);
++              const shiftX = this.x(newS);
++              const gw = Math.max(2, xb - xa);
++              const anchorX = this.x(this.drag.minS || 0);
++              if (shiftX > anchorX + 1) {
++                c.save(); c.fillStyle = 'rgba(255,190,118,0.16)';
++                c.fillRect(anchorX, yy, shiftX - anchorX, nh);
++                c.strokeStyle = 'rgba(255,190,118,0.7)'; c.setLineDash([3, 3]); c.lineWidth = 1;
++                c.strokeRect(anchorX + 0.5, yy + 0.5, Math.max(1, shiftX - anchorX - 1), nh - 1);
++                c.restore();
++              }
++              c.fillStyle = rgba([255, 190, 118], 0.95);
++              roundRect(c, shiftX, yy, gw, nh, r); c.fill();
++              c.strokeStyle = 'rgba(255,255,255,0.92)'; c.lineWidth = 1; c.stroke();
++              c.font = `600 12px ${F}`; c.textBaseline = 'middle';
++              const g0 = Math.max(0, n.s - (this.drag.minS || 0));
++              const g1 = Math.max(0, newS - (this.drag.minS || 0));
++              const label = g1 < 0.005 ? `Gap ${g0.toFixed(2)}s → 0.00s (flush)` : `Gap ${g0.toFixed(2)}s → ${g1.toFixed(2)}s (${du >= 0 ? "+" : ""}${du}u)`;
++              const lw = c.measureText(label).width + 10, ly = yy - 12;
++              c.fillStyle = 'rgba(14,13,18,0.88)'; roundRect(c, shiftX, ly - 9, lw, 18, 4); c.fill();
++              c.fillStyle = '#ffbe76'; c.fillText(label, shiftX + 5, ly + 0.5);
++            } else if (this.drag.edge === "end") {
++              const newE = Math.max(n.s + 0.04, n.e + (this.drag.dt || 0));
++              const gw = Math.max(4, this.x(newE) - 1.5 - xa);
++              c.fillStyle = rgba([110, 231, 196], 0.92);
++              roundRect(c, xa, yy, gw, nh, r); c.fill();
++              c.strokeStyle = 'rgba(255,255,255,0.92)'; c.lineWidth = 1; c.stroke();
++              c.font = `600 12px ${F}`; c.textBaseline = 'middle';
++              const d0 = n.e - n.s, d1 = newE - n.s, du = this.drag.du || 0;
++              const label = `${d0.toFixed(2)}s → ${d1.toFixed(2)}s (${du >= 0 ? "+" : ""}${du}u)`;
++              const lw = c.measureText(label).width + 10, ly = yy - 12;
++              c.fillStyle = 'rgba(14,13,18,0.88)'; roundRect(c, xa, ly - 9, lw, 18, 4); c.fill();
++              c.fillStyle = '#6ee7c4'; c.fillText(label, xa + 5, ly + 0.5);
++            } else {
++              const gy = this.y(n.p + this.drag.dp) - nh / 2;
++              c.fillStyle = rgba(tr.color, 1);
++              roundRect(c, xa, gy, Math.max(2, xb - xa), nh, r); c.fill();
++              c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 1; c.stroke();
++              c.font = `600 12px ${F}`; c.textBaseline = 'middle';
++              const label = this.drag.dp ? `${pitchName(n.p)} → ${pitchName(n.p + this.drag.dp)}` : pitchName(n.p);
++              const lw = c.measureText(label).width + 10, ly = gy + nh / 2 + (this.drag.dp >= 0 ? -16 : 16);
++              c.fillStyle = 'rgba(14,13,18,0.85)'; roundRect(c, xa, ly - 9, lw, 18, 4); c.fill();
++              c.fillStyle = '#fff'; c.fillText(label, xa + 5, ly + 0.5);
++            }
+           }
+           if (on) lit.push({ tr, n, xa, yy, nh });
+         }
+       }
+ 
++      // marquee selection rectangle
++      if (this.selectBox) {
++        const b = this.selectBox;
++        const bx = Math.min(b.x0, b.x1), by = Math.min(b.y0, b.y1);
++        const bw = Math.abs(b.x1 - b.x0), bh = Math.abs(b.y1 - b.y0);
++        c.save();
++        c.fillStyle = 'rgba(125,108,192,0.18)';
++        c.fillRect(bx, by, bw, bh);
++        c.strokeStyle = 'rgba(196,181,253,0.9)';
++        c.setLineDash([4, 3]);
++        c.lineWidth = 1.25;
++        c.strokeRect(bx + 0.5, by + 0.5, Math.max(1, bw - 1), Math.max(1, bh - 1));
++        c.restore();
++      }
++
+       // lyrics lane: two staggered rows so short notes don't overlap
+       c.font = `500 13px ${F}`; c.textBaseline = 'alphabetic';
+       const lead = this.tracks.find(tr => tr.lead);
+diff --git a/web/scoreroll_node.js b/web/scoreroll_node.js
+index 918ed96..ed0e5c7 100644
+--- a/web/scoreroll_node.js
++++ b/web/scoreroll_node.js
+@@ -15,9 +15,13 @@ const CSS = `
+ .jsr button:hover { background: #363242; }
+ .jsr button:disabled { opacity: .4; cursor: default; }
+ .jsr .jsr-play { min-width: 62px; background: #3a3156; border-color: #5a4c86; }
++.jsr .jsr-close-gaps.ready { background: #45351f; border-color: #b8853f; color: #ffdfb0; }
+ .jsr .jsr-grp { display: flex; align-items: center; gap: 3px; padding: 2px 6px; border-radius: 7px; background: #1d1b23; }
+ .jsr .jsr-lab { color: #8d879c; margin-right: 2px; }
+ .jsr .jsr-val { min-width: 64px; text-align: center; color: #fff; font-variant-numeric: tabular-nums; }
++.jsr select.jsr-sel { background: #2a2733; color: #fff; border: 1px solid #3b3746; border-radius: 5px;
++  padding: 2px 4px; font: inherit; font-variant-numeric: tabular-nums; cursor: pointer; }
++.jsr select.jsr-sel.jsr-changed { color: #ffbe76; border-color: #b8853f; }
+ .jsr .jsr-changed { color: #ffbe76; }
+ .jsr .jsr-time { color: #8d879c; font-variant-numeric: tabular-nums; margin-left: auto; }
+ .jsr canvas { flex: 1 1 0; height: 0; min-height: 160px; width: 100%; display: block; border-radius: 8px; background: #0e0d12;
+@@ -42,7 +46,7 @@ class RollUI {
+     this.node = node;
+     this.src = null;      // { abc, lyrics, info } from the last run (or the saved workflow)
+     this.info = null;     // info of the edited score
+-    this.edits = { semitones: 0, bpm: null, sections: {}, notes: {} };
++    this.edits = { semitones: 0, bpm: null, meter: null, sections: {}, notes: {}, durations: {}, gaps: {} };
+     this.root = el("div", "jsr");
+     const bar = el("div", "jsr-bar");
+     this.play = el("button", "jsr-play", "Play");
+@@ -59,9 +63,26 @@ class RollUI {
+     this.bpmDown = el("button", null, "−"); this.bpmVal = el("span", "jsr-val", "–"); this.bpmUp = el("button", null, "+");
+     this.bpmDown.onclick = () => this.stepBpm(-5); this.bpmUp.onclick = () => this.stepBpm(5);
+     tempo.append(this.bpmDown, this.bpmVal, this.bpmUp);
++    const meter = el("div", "jsr-grp");
++    meter.append(el("span", "jsr-lab", "Meter"));
++    this.meterDown = el("button", null, "−"); this.meterDown.title = "Decrease beats per bar";
++    this.meterSel = el("select", "jsr-sel");
++    this.meterSel.title = "Time signature / tala (e.g. 3/4 Rupaka, 5/8 Khanda, 7/8 Misra, 4/4 Adi)";
++    for (const m of ["2/4", "3/4", "4/4", "5/4", "6/4", "7/4", "3/8", "5/8", "6/8", "7/8", "9/8", "10/8", "12/8", "Custom…"]) {
++      const o = el("option", null, m); o.value = m; this.meterSel.append(o);
++    }
++    this.meterUp = el("button", null, "+"); this.meterUp.title = "Increase beats per bar";
++    this.meterDown.onclick = () => this.stepMeter(-1);
++    this.meterUp.onclick = () => this.stepMeter(1);
++    this.meterSel.onchange = () => this.pickMeter(this.meterSel.value);
++    meter.append(this.meterDown, this.meterSel, this.meterUp);
++    this.closeGapsBtn = el("button", "jsr-close-gaps", "Close gaps");
++    this.closeGapsBtn.title = "Drag a rectangle around 2+ notes on the roll, then click to remove all gaps between them.";
++    this.closeGapsBtn.disabled = true;
++    this.closeGapsBtn.onclick = () => this.closeSelectedGaps();
+     this.reset = el("button", null, "Reset");
+     this.reset.title = "Back to the score as written";
+-    this.reset.onclick = () => this.set({ semitones: 0, bpm: null, sections: {}, notes: {} });
++    this.reset.onclick = () => { this.clearSelection(); this.set({ semitones: 0, bpm: null, meter: null, sections: {}, notes: {}, durations: {}, gaps: {} }); };
+     const snd = el("div", "jsr-grp");
+     snd.append(el("span", "jsr-lab", "Sound"));
+     this.bPiano = el("button", "jsr-seg on", "Piano"); this.bSong = el("button", "jsr-seg", "Song");
+@@ -73,7 +94,7 @@ class RollUI {
+     this.mode = "piano";
+     this.song = null;     // { ref, map, edits, abc, buf }: the finished song of the last run and the score it was made from
+     this.time = el("span", "jsr-time", "0:00 / 0:00");
+-    bar.append(this.play, snd, key, tempo, this.reset, this.time);
++    bar.append(this.play, snd, key, tempo, meter, this.closeGapsBtn, this.reset, this.time);
+     this.cv = el("canvas");
+     this.secs = el("div", "jsr-bar jsr-secs");
+     this.note = el("div", "jsr-note");
+@@ -89,35 +110,111 @@ class RollUI {
+       e.stopPropagation(); e.preventDefault();
+       const [x, y] = at(e);
+       const h = this.P.playing ? null : this.P.roll.hit(x, y);
+-      if (!h) { this.P.seekX(x); return; }
++      if (!h) {
++        if (this.P.playing) { this.P.seekX(x); return; }
++        this.cv.setPointerCapture(e.pointerId);
++        this.marquee = { x0: x, y0: y, x1: x, y1: y, moved: false };
++        this.P.roll.selectBox = null;
++        return;
++      }
+       this.cv.setPointerCapture(e.pointerId);
+-      this.drag = { h, y0: y, x0: x, dp: 0, moved: false };
+-      this.P.roll.drag = { n: h.n, dp: 0 };
++      const edge = h.edge || "body";
++      const idx = h.tr.notes.indexOf(h.n);
++      const minS = idx > 0 ? h.tr.notes[idx - 1].e : 0;
++      this.drag = { h, edge, minS, y0: y, x0: x, dp: 0, dt: 0, du: 0, moved: false };
++      this.P.roll.drag = { n: h.n, edge, minS, dp: 0, dt: 0, du: 0 };
+       this.P.synth.ping(h.n.p, h.tr.lead ? "lead" : "pluck");
+       this.P.render();
+     });
+     this.cv.addEventListener("pointermove", e => {
+       const [x, y] = at(e);
++      if (this.marquee) {
++        e.stopPropagation();
++        this.marquee.x1 = x; this.marquee.y1 = y;
++        if (Math.hypot(x - this.marquee.x0, y - this.marquee.y0) > 4) {
++          this.marquee.moved = true;
++          this.P.roll.selectBox = { x0: this.marquee.x0, y0: this.marquee.y0, x1: x, y1: y };
++          this.updateMarqueeSelection(this.P.roll.selectBox);
++          this.P.render();
++        }
++        return;
++      }
+       if (!this.drag) {
+-        if (this.P.score && !this.P.playing) this.cv.style.cursor = this.P.roll.hit(x, y) ? "ns-resize" : "pointer";
++        if (this.P.score && !this.P.playing) {
++          const hit = this.P.roll.hit(x, y);
++          this.cv.style.cursor = !hit ? "pointer" : (hit.edge === "end" || hit.edge === "start") ? "ew-resize" : "ns-resize";
++        }
+         return;
+       }
+       e.stopPropagation();
+-      const lane = this.P.roll.lane || 8;
+-      const dp = Math.max(-24, Math.min(24, Math.round((this.drag.y0 - y) / Math.max(4, lane))));
+-      if (Math.abs(y - this.drag.y0) > 3) this.drag.moved = true;
+-      if (dp !== this.drag.dp) {
+-        this.drag.dp = dp; this.P.roll.drag.dp = dp;
+-        this.P.synth.ping(this.drag.h.n.p + dp, this.drag.h.tr.lead ? "lead" : "pluck");
+-        this.P.render();
++      if (this.drag.edge === "start") {
++        const dx = x - this.drag.x0;
++        if (Math.abs(dx) > 3) this.drag.moved = true;
++        const unitQ = this.P.score?.unitQ || 0.125;
++        const secPerQ = this.P.score?.secPerQ || 0.5;
++        const unitS = unitQ * secPerQ;
++        const rawDu = (dx / (this.P.roll.pps || 120)) / Math.max(1e-4, unitS);
++        const step = e.shiftKey ? 1 : Math.max(1, Math.round(0.25 / Math.max(0.03125, unitQ)));
++        const curGapU = Math.max(0, (this.drag.h.n.s - this.drag.minS) / Math.max(1e-4, unitS));
++        let du = Math.round(rawDu / step) * step;
++        if (du < -curGapU) du = -Math.round(curGapU);
++        const dt = du * unitS;
++        if (du !== this.drag.du) {
++          this.drag.du = du; this.drag.dt = dt;
++          this.P.roll.drag.du = du; this.P.roll.drag.dt = dt;
++          this.P.render();
++        }
++      } else if (this.drag.edge === "end") {
++        const dx = x - this.drag.x0;
++        if (Math.abs(dx) > 3) this.drag.moved = true;
++        const unitQ = this.P.score?.unitQ || 0.125;
++        const secPerQ = this.P.score?.secPerQ || 0.5;
++        const unitS = unitQ * secPerQ;
++        const rawDu = (dx / (this.P.roll.pps || 120)) / Math.max(1e-4, unitS);
++        // Snap to 1/16 note (2 units on L:1/32) unless Shift is held for fine 1-unit snapping.
++        const step = e.shiftKey ? 1 : Math.max(1, Math.round(0.25 / Math.max(0.03125, unitQ)));
++        const curU = Math.max(1, (this.drag.h.n.e - this.drag.h.n.s) / Math.max(1e-4, unitS));
++        const du = Math.max(-(curU - 1), Math.round(rawDu / step) * step);
++        const dt = du * unitS;
++        if (du !== this.drag.du) {
++          this.drag.du = du; this.drag.dt = dt;
++          this.P.roll.drag.du = du; this.P.roll.drag.dt = dt;
++          this.P.render();
++        }
++      } else {
++        const lane = this.P.roll.lane || 8;
++        const dp = Math.max(-24, Math.min(24, Math.round((this.drag.y0 - y) / Math.max(4, lane))));
++        if (Math.abs(y - this.drag.y0) > 3) this.drag.moved = true;
++        if (dp !== this.drag.dp) {
++          this.drag.dp = dp; this.P.roll.drag.dp = dp;
++          this.P.synth.ping(this.drag.h.n.p + dp, this.drag.h.tr.lead ? "lead" : "pluck");
++          this.P.render();
++        }
+       }
+     });
+     const end = e => {
++      if (this.marquee) {
++        e.stopPropagation();
++        const mq = this.marquee;
++        this.marquee = null;
++        this.P.roll.selectBox = null;
++        if (!mq.moved) {
++          this.clearSelection();
++          this.P.seekX(mq.x0);
++        } else {
++          this.show();
++        }
++        this.P.render();
++        return;
++      }
+       if (!this.drag) return;
+       e.stopPropagation();
+-      const { h, dp, moved, x0 } = this.drag;
++      const { h, edge, dp, du, moved, x0 } = this.drag;
+       this.drag = null; this.P.roll.drag = null;
+-      if (dp) this.moveNote(h.n.key, dp);
++      const key = h.n.srcKey || h.n.key;
++      if (edge === "start" && du) this.resizeGap(key, du);
++      else if (edge === "end" && du) this.resizeNote(key, du);
++      else if (edge === "body" && dp) this.moveNote(key, dp);
+       else { if (!moved) this.P.seekX(x0); this.P.render(); }
+     };
+     this.cv.addEventListener("pointerup", end);
+@@ -125,9 +222,13 @@ class RollUI {
+     this.cv.addEventListener("dblclick", e => {
+       e.stopPropagation();
+       const h = this.P.playing ? null : this.P.roll.hit(...at(e));
+-      if (h && this.edits.notes?.[h.n.key]) {
+-        const notes = { ...this.edits.notes }; delete notes[h.n.key];
+-        this.set({ notes });
++      if (!h) return;
++      const key = h.n.srcKey || h.n.key;
++      if (this.edits.notes?.[key] || this.edits.durations?.[key] || this.edits.gaps?.[key]) {
++        const notes = { ...this.edits.notes }; delete notes[key];
++        const durations = { ...this.edits.durations }; delete durations[key];
++        const gaps = { ...this.edits.gaps }; delete gaps[key];
++        this.set({ notes, durations, gaps });
+       }
+     });
+     // Nodes 2.0 zooms the graph on any wheel over a node unless the element marked data-capture-wheel holds the focus:
+@@ -138,6 +239,7 @@ class RollUI {
+       if (a !== this.cv && !(a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)))) this.cv.focus({ preventScroll: true });
+     };
+     this.cv.addEventListener("pointerenter", grab);
++    this.cv.addEventListener("keydown", e => { if (e.key === "Escape" && this.selected?.size) { this.clearSelection(); this.P.render(); this.show(); } });
+     this.cv.addEventListener("pointerdown", () => this.cv.focus({ preventScroll: true }), true);
+     this.cv.addEventListener("wheel", e => {
+       if (!this.P.score || this.P.playing) return;
+@@ -149,7 +251,7 @@ class RollUI {
+   }
+ 
+   enable(on) {
+-    for (const b of [this.play, this.keyDown, this.keyUp, this.bpmDown, this.bpmUp, this.reset]) b.disabled = !on;
++    for (const b of [this.play, this.keyDown, this.keyUp, this.bpmDown, this.bpmUp, this.meterDown, this.meterSel, this.meterUp, this.reset]) b.disabled = !on;
+   }
+   say(text, warn) { this.note.textContent = text; this.note.className = "jsr-note" + (warn ? " jsr-warn" : ""); }
+ 
+@@ -168,22 +270,121 @@ class RollUI {
+     if (v) notes[key] = v; else delete notes[key];
+     this.set({ notes });
+   }
++  resizeNote(key, du) {
++    const durations = { ...(this.edits.durations || {}) };
++    const v = Math.round(((durations[key] || 0) + du) * 100) / 100;
++    if (Math.abs(v) > 1e-4) durations[key] = v; else delete durations[key];
++    this.set({ durations });
++  }
++  resizeGap(key, du) {
++    const gaps = { ...(this.edits.gaps || {}) };
++    const v = Math.round(((gaps[key] || 0) + du) * 100) / 100;
++    if (Math.abs(v) > 1e-4) gaps[key] = v; else delete gaps[key];
++    this.set({ gaps });
++  }
++  clearSelection() {
++    this.selected = new Set();
++    this.P.roll.selected = null;
++    this.updateCloseGapsBtn();
++  }
++  updateMarqueeSelection(box) {
++    const xMin = Math.min(box.x0, box.x1), xMax = Math.max(box.x0, box.x1);
++    const yMin = Math.min(box.y0, box.y1), yMax = Math.max(box.y0, box.y1);
++    const nh = Math.max(2, (this.P.roll.lane || 8) * 0.8);
++    const sel = new Set();
++    for (const tr of this.P.roll.tracks || []) {
++      for (const n of tr.notes) {
++        const xa = this.P.roll.x(n.s), xb = this.P.roll.x(n.e) - 1.5;
++        const ya = this.P.roll.y(n.p) - nh / 2, yb = ya + nh;
++        if (xb >= xMin && xa <= xMax && yb >= yMin && ya <= yMax) {
++          sel.add(n.srcKey || n.key);
++        }
++      }
++    }
++    this.selected = sel;
++    this.P.roll.selected = sel.size ? sel : null;
++    this.updateCloseGapsBtn();
++  }
++  updateCloseGapsBtn() {
++    const n = this.selected ? this.selected.size : 0;
++    this.closeGapsBtn.textContent = n >= 2 ? `Close gaps (${n})` : "Close gaps";
++    this.closeGapsBtn.disabled = n < 2;
++    this.closeGapsBtn.classList.toggle("ready", n >= 2);
++  }
++  closeSelectedGaps() {
++    if (!this.selected || this.selected.size < 2 || !this.P.score) return;
++    const unitQ = this.P.score.unitQ || 0.125;
++    const secPerQ = this.P.score.secPerQ || 0.5;
++    const unitS = unitQ * secPerQ;
++    const gaps = { ...(this.edits.gaps || {}) };
++    let closed = 0;
++    for (const tr of this.P.roll.tracks || []) {
++      let prev = null;
++      for (const n of tr.notes) {
++        const k = n.srcKey || n.key;
++        if (!this.selected.has(k)) { prev = null; continue; }
++        if (prev) {
++          const gapS = n.s - prev.e;
++          const gapU = Math.round(gapS / Math.max(1e-4, unitS));
++          if (gapU > 0) {
++            const v = Math.round(((gaps[k] || 0) - gapU) * 100) / 100;
++            if (Math.abs(v) > 1e-4) gaps[k] = v; else delete gaps[k];
++            closed++;
++          }
++        }
++        prev = n;
++      }
++    }
++    this.clearSelection();
++    if (closed) {
++      this.say(`Closed ${closed} gap${closed > 1 ? "s" : ""} between the selected notes.`);
++      this.keepWarn = true;
++      this.set({ gaps });
++    } else {
++      this.say("No gaps found between the selected notes.");
++      this.P.render();
++    }
++  }
+   stepBpm(d) {
+     const base = this.src?.info?.bpm || 120;
+     const cur = this.edits.bpm || base;
+     const next = Math.max(40, Math.min(220, Math.round((cur + d) / 5) * 5));
+     this.set({ bpm: next === Math.round(base) ? null : next });
+   }
++  stepMeter(d) {
++    const base = this.src?.info?.meter || "4/4";
++    const cur = this.edits.meter || base;
++    const m = /^(\d+)\/(\d+)$/.exec(cur) || [0, "4", "4"];
++    const nextNum = Math.max(1, Math.min(16, Number(m[1]) + d));
++    const next = `${nextNum}/${m[2]}`;
++    this.set({ meter: next === base ? null : next });
++  }
++  pickMeter(val) {
++    const base = this.src?.info?.meter || "4/4";
++    if (val === "Custom…") {
++      const typed = window.prompt("Enter time signature (e.g. 5/8, 7/8, 11/8, 3/4):", this.edits.meter || base);
++      if (!typed) { this.show(); return; }
++      const m = /^\s*(\d{1,2})\s*\/\s*(1|2|4|8|16|32)\s*$/.exec(typed);
++      if (!m || Number(m[1]) < 1 || Number(m[1]) > 32) {
++        this.say("Use numerator/denominator like 3/4, 5/8, 7/8, or 12/8 (den: 1,2,4,8,16,32).", true);
++        this.show(); return;
++      }
++      const clean = `${Number(m[1])}/${m[2]}`;
++      this.set({ meter: clean === base ? null : clean });
++      return;
++    }
++    this.set({ meter: val === base ? null : val });
++  }
+ 
+   // A new score from a run (or from the saved workflow).
+   setSource(src, fromRun) {
+     const changed = !this.src || hash(this.src.abc) !== hash(src.abc);
+-    const hadSections = Object.keys(this.edits.sections || {}).length + Object.keys(this.edits.notes || {}).length > 0;
++    const hadSections = Object.keys(this.edits.sections || {}).length + Object.keys(this.edits.notes || {}).length + Object.keys(this.edits.durations || {}).length + Object.keys(this.edits.gaps || {}).length > 0;
+     this.src = src;
+     this.node.properties = this.node.properties || {};
+     this.node.properties.scoreroll_source = src;
+     if (changed && fromRun && hadSections && this.lastHash != null && this.lastHash !== hash(src.abc)) {
+-      this.edits.sections = {}; this.edits.notes = {};
++      this.edits.sections = {}; this.edits.notes = {}; this.edits.durations = {}; this.edits.gaps = {}; this.clearSelection();
+       this.writeWidget();
+       this.say("A new score arrived, so the section switches and moved notes were reset. Key and tempo are kept.", true);
+       this.keepWarn = true;
+@@ -203,7 +404,7 @@ class RollUI {
+ 
+   readWidget() {
+     const w = this.node.widgets?.find(w => w.name === "edits");
+-    try { const e = JSON.parse(w?.value || "{}"); this.edits = { semitones: e.semitones || 0, bpm: e.bpm || null, sections: e.sections || {}, notes: e.notes || {} }; }
++    try { const e = JSON.parse(w?.value || "{}"); this.edits = { semitones: e.semitones || 0, bpm: e.bpm || null, meter: e.meter || null, sections: e.sections || {}, notes: e.notes || {}, durations: e.durations || {}, gaps: e.gaps || {} }; }
+     catch { /* keep defaults */ }
+   }
+   writeWidget() {
+@@ -211,9 +412,12 @@ class RollUI {
+     const e = {};
+     if (this.edits.semitones) e.semitones = this.edits.semitones;
+     if (this.edits.bpm) e.bpm = this.edits.bpm;
++    if (this.edits.meter) e.meter = this.edits.meter;
+     const secs = Object.fromEntries(Object.entries(this.edits.sections || {}).filter(([, v]) => v));
+     if (Object.keys(secs).length) e.sections = secs;
+     if (Object.keys(this.edits.notes || {}).length) e.notes = this.edits.notes;
++    if (Object.keys(this.edits.durations || {}).length) e.durations = this.edits.durations;
++    if (Object.keys(this.edits.gaps || {}).length) e.gaps = this.edits.gaps;
+     if (w) { w.value = JSON.stringify(e); w.callback?.(w.value); }
+     this.node.setDirtyCanvas?.(true, true);
+   }
+@@ -307,7 +511,18 @@ class RollUI {
+     if (this.mode === "song" && this.song) return this.setMode("song");
+     const was = this.P.playing;
+     this.P.roll.marked = new Set(Object.keys(this.edits.notes || {}));
+-    try { this.P.load(res.abc, this.src.lyrics || ""); }
++    this.P.roll.markedDur = new Set(Object.keys(this.edits.durations || {}));
++    this.P.roll.markedGap = new Set(Object.keys(this.edits.gaps || {}));
++    try {
++      this.P.load(res.abc, this.src.lyrics || "");
++      const srcParsed = window.ScoreRoll.parseABC(this.src.abc);
++      for (const tr of this.P.roll.tracks || []) {
++        const sv = srcParsed.voices[tr.name] || [];
++        tr.notes.forEach((n, idx) => {
++          n.srcKey = idx < sv.length ? window.ScoreRoll.noteKey(tr.name, sv[idx].t) : n.key;
++        });
++      }
++    }
+     catch (e) { this.say("Could not read this score: " + e.message, true); return; }
+     if (was) { this.P.play(); this.watchEnd(); } else this.play.textContent = "Play";
+     this.show();
+@@ -321,6 +536,13 @@ class RollUI {
+     this.keyVal.classList.toggle("jsr-changed", !!s);
+     this.bpmVal.textContent = `${Math.round(cur.bpm || src.bpm || 0)} bpm`;
+     this.bpmVal.classList.toggle("jsr-changed", !!this.edits.bpm);
++    const activeMeter = cur.meter || this.edits.meter || src.meter || "4/4";
++    if (![...this.meterSel.options].some(o => o.value === activeMeter)) {
++      const opt = el("option", null, activeMeter); opt.value = activeMeter;
++      this.meterSel.insertBefore(opt, this.meterSel.lastChild);
++    }
++    this.meterSel.value = activeMeter;
++    this.meterSel.classList.toggle("jsr-changed", !!this.edits.meter);
+     // one switch per section: as written <-> the other mode
+     this.secs.replaceChildren(el("span", "jsr-lab", "Sections"));
+     const other = src.minor ? "major" : src.major ? "minor" : null;
+@@ -356,7 +578,13 @@ class RollUI {
+     const go = !this.node.widgets?.find(w => w.name === "stop_at_this_node")?.value;
+     const len = cur.seconds || 0;
+     const moved = Object.keys(this.edits.notes || {}).length;
+-    const tip = (stale ? " Song is from before these edits: Run to make it again." : "") + (moved ? ` ${moved} note${moved > 1 ? "s" : ""} moved (double-click one to put it back).` : " Drag a note up or down to change it.");
++    const resized = Object.keys(this.edits.durations || {}).length;
++    const gapped = Object.keys(this.edits.gaps || {}).length;
++    const editSummary = [moved ? `${moved} pitch` : "", resized ? `${resized} duration` : "", gapped ? `${gapped} gap` : ""].filter(Boolean).join(" + ");
++    const tip = (stale ? " Song is from before these edits: Run to make it again." : "")
++      + (this.selected?.size >= 2 ? ` ${this.selected.size} notes selected — click Close gaps to remove spaces between them.`
++        : editSummary ? ` Edited: ${editSummary} (double-click a note to reset).`
++        : " Left edge = gap, right edge = length, body = pitch, drag empty area to box-select.");
+     if (this.keepWarn) this.keepWarn = false;
+     else this.say((go ? `Score length ${fmt(len)}. Generate Music gets this edited score.`
+                    : `Score length ${fmt(len)}. Preview only: set stop_at_this_node to no and Run to make the song.`) + tip);
