@@ -1,8 +1,8 @@
 [package]
 name = "ace_music_core"
-version = "0.2.1"
+version = "0.2.2"
 edition = "2021"
-description = "Rust DSP, MIDI-to-ABC, and lyric-to-melody alignment backend for ComfyUI ACE Music Studio"
+description = "Rust DSP, MIDI-to-ABC, and multilingual lyric-to-melody alignment backend for ComfyUI-ACE-Music-Workflow"
 license = "MIT"
 
 [lib]

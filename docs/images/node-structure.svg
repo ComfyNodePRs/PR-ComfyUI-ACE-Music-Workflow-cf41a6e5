@@ -1,298 +1,341 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 770" width="1320" height="770" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 1100" width="2240" height="2200" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif">
   <defs>
     <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1c212b" stroke-width="1"/>
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1b202b" stroke-width="1"/>
     </pattern>
-    <marker id="dot" viewBox="0 0 6 6" refX="3" refY="3" markerWidth="5" markerHeight="5">
-      <circle cx="3" cy="3" r="2.2" fill="#58a6ff"/>
+    <marker id="aCyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,1 L8,5 L0,9 z" fill="#4fc3f7"/>
+    </marker>
+    <marker id="aAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,1 L8,5 L0,9 z" fill="#f5a623"/>
+    </marker>
+    <marker id="aGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,1 L8,5 L0,9 z" fill="#34d399"/>
     </marker>
   </defs>
 
-  <!-- Canvas background (ComfyUI dark grid) -->
-  <rect width="1320" height="770" rx="14" fill="#12151b"/>
-  <rect width="1320" height="770" rx="14" fill="url(#grid)"/>
-  <rect x="0.5" y="0.5" width="1319" height="769" rx="14" fill="none" stroke="#2d333f" stroke-width="1"/>
+  <!-- Canvas background -->
+  <rect width="1120" height="1100" rx="18" fill="#11151d"/>
+  <rect width="1120" height="1100" rx="18" fill="url(#grid)"/>
+  <rect x="1.5" y="1.5" width="1117" height="1097" rx="17" fill="none" stroke="#2d3544" stroke-width="2"/>
 
-  <!-- Top title bar -->
-  <rect x="0" y="0" width="1320" height="44" rx="14" fill="#171b23"/>
-  <rect x="0" y="30" width="1320" height="14" fill="#171b23"/>
-  <line x1="0" y1="44" x2="1320" y2="44" stroke="#2d333f" stroke-width="1"/>
-  <text x="24" y="28" fill="#e6edf3" font-size="14" font-weight="700">Node Graph &amp; Wiring Diagram — workflows/ace_audio_to_score_pipeline.json</text>
-  <text x="1296" y="28" fill="#8b949e" font-size="11" text-anchor="end">Vector schematic · exact socket names &amp; ComfyUI types</text>
+  <!-- Top bar -->
+  <rect x="0" y="0" width="1120" height="58" rx="18" fill="#171c26"/>
+  <rect x="0" y="40" width="1120" height="18" fill="#171c26"/>
+  <line x1="0" y1="58" x2="1120" y2="58" stroke="#2d3544" stroke-width="1.5"/>
+  <text x="28" y="37" fill="#f8fafc" font-size="20" font-weight="800">Node Graph &amp; Wiring — ace_audio_to_score_native_stream.json</text>
+  <text x="1092" y="37" fill="#94a3b8" font-size="13.5" font-weight="600" text-anchor="end">v0.2.2 · Exact sockets &amp; types</text>
 
-  <!-- Group boxes -->
-  <rect x="22" y="62" width="600" height="398" rx="10" fill="#1f2a4a" fill-opacity="0.20" stroke="#3f51b5" stroke-width="1.2"/>
-  <text x="36" y="84" fill="#8da2fb" font-size="12" font-weight="700">Stage 1 — Audio / MIDI to ABC Score (Rust)</text>
+  <!-- Group boxes (2x2 roomy layout) -->
+  <!-- Stage 1 -->
+  <rect x="26" y="76" width="524" height="436" rx="14" fill="#1c2747" fill-opacity="0.22" stroke="#4f6fd4" stroke-width="1.6"/>
+  <text x="44" y="103" fill="#93b4ff" font-size="15.5" font-weight="700">Stage 1 — Audio / MIDI → ABC Score (Rust)</text>
 
-  <rect x="22" y="476" width="600" height="240" rx="10" fill="#0f3d37" fill-opacity="0.22" stroke="#00897b" stroke-width="1.2"/>
-  <text x="36" y="498" fill="#5eead4" font-size="12" font-weight="700">Stage 2 — Lyrics &amp; Phrase-Fit Alignment (Rust + Optional LLM)</text>
+  <!-- Stage 2 -->
+  <rect x="570" y="76" width="524" height="436" rx="14" fill="#0f3d37" fill-opacity="0.24" stroke="#26a69a" stroke-width="1.6"/>
+  <text x="588" y="103" fill="#5eead4" font-size="15.5" font-weight="700">Stage 2 — Lyrics, Fit Check &amp; Align (Rust)</text>
 
-  <rect x="646" y="62" width="320" height="354" rx="10" fill="#311b52" fill-opacity="0.22" stroke="#6a1b9a" stroke-width="1.2"/>
-  <text x="660" y="84" fill="#d8b4fe" font-size="12" font-weight="700">Stage 3 — Score Preview &amp; Edits (JanRT)</text>
+  <!-- Stage 3 -->
+  <rect x="26" y="544" width="468" height="480" rx="14" fill="#311b52" fill-opacity="0.24" stroke="#8b5cf6" stroke-width="1.6"/>
+  <text x="44" y="571" fill="#d8b4fe" font-size="15.5" font-weight="700">Stage 3 — Enhanced Score Roll (Bundled)</text>
 
-  <rect x="646" y="432" width="652" height="284" rx="10" fill="#4a220d" fill-opacity="0.20" stroke="#e65100" stroke-width="1.2"/>
-  <text x="660" y="454" fill="#fdba74" font-size="12" font-weight="700">Stage 4 — ACE Music V1 Flash Audio Synthesis</text>
+  <!-- Stage 4 -->
+  <rect x="514" y="544" width="580" height="480" rx="14" fill="#47230d" fill-opacity="0.22" stroke="#f0883e" stroke-width="1.6"/>
+  <text x="532" y="571" fill="#fdba74" font-size="15.5" font-weight="700">Stage 4 — Stream, Save &amp; Tune Audit</text>
 
   <!-- Wires (drawn under nodes) -->
-  <!-- LoadAudio AUDIO -> AudioToScore audio -->
-  <path d="M180 156 C204 156, 200 156, 224 156" fill="none" stroke="#f5a623" stroke-width="2.4"/>
-  <!-- AudioToScore abc -> ScoreReport abc, LyricMatcher abc, ScoreRoll abc -->
-  <path d="M466 156 C520 156, 520 140, 666 140" fill="none" stroke="#4fc3f7" stroke-width="2"/>
-  <path d="M466 156 C492 156, 492 316, 212 316 C206 316, 206 370, 224 370" fill="none" stroke="#4fc3f7" stroke-width="1.3" stroke-opacity="0.7"/>
-  <path d="M466 156 C618 156, 618 156, 618 468 L212 468 C202 468, 202 560, 224 560" fill="none" stroke="#4fc3f7" stroke-width="1.7" stroke-opacity="0.85"/>
-  <!-- AudioToScore plan -> ScoreReport plan & ScoreRoll plan -->
-  <path d="M466 178 C545 178, 560 178, 666 178" fill="none" stroke="#4fc3f7" stroke-width="1.8"/>
-  <path d="M466 178 C496 178, 496 322, 216 322 C210 322, 210 390, 224 390" fill="none" stroke="#4fc3f7" stroke-width="1.15" stroke-opacity="0.55"/>
-  <!-- AudioToScore report -> Report Preview box -->
-  <path d="M466 222 C486 222, 488 238, 506 238" fill="none" stroke="#4fc3f7" stroke-width="1.4" stroke-dasharray="3 3"/>
-  <!-- ScoreReport report -> Report Preview box -->
-  <path d="M466 370 C486 370, 488 370, 506 370" fill="none" stroke="#4fc3f7" stroke-width="1.4"/>
-  <!-- Songwriter lyrics -> LyricMatcher lyrics, ScoreRoll lyrics, TextEncode -->
-  <path d="M188 594 L224 582" fill="none" stroke="#4fc3f7" stroke-width="2"/>
-  <path d="M188 594 C210 594, 598 468, 634 468 C646 468, 646 159, 666 159" fill="none" stroke="#4fc3f7" stroke-width="1.3" stroke-opacity="0.7"/>
-  <!-- Songwriter caption -> TextEncode caption -->
-  <path d="M188 572 C240 572, 622 694, 634 694 C646 694, 646 514, 666 514" fill="none" stroke="#4fc3f7" stroke-width="1.3" stroke-opacity="0.65"/>
-  <!-- ScoreRoll -> TextEncode -->
-  <path d="M944 140 C990 140, 990 426, 650 426 C640 426, 640 554, 666 554" fill="none" stroke="#4fc3f7" stroke-width="1.6"/>
-  <path d="M944 162 C982 162, 982 436, 654 436 C642 436, 642 534, 666 534" fill="none" stroke="#81c784" stroke-width="1.6"/>
-  <path d="M944 184 C976 184, 976 446, 658 446 C644 446, 644 554, 666 554" fill="none" stroke="#4fc3f7" stroke-width="1.3" stroke-opacity="0.7"/>
-  <!-- Checkpoint MODEL -> KSampler, CLIP -> TextEncode, VAE -> VAEDecode -->
-  <path d="M846 624 C896 624, 892 522, 928 522" fill="none" stroke="#b388ff" stroke-width="1.6"/>
-  <path d="M846 642 C886 642, 886 482, 658 482 C652 482, 652 514, 666 514" fill="none" stroke="#facc15" stroke-width="1.5"/>
-  <path d="M846 660 C990 660, 1085 696, 1110 600 L1120 578" fill="none" stroke="#ef5350" stroke-width="1.5"/>
-  <!-- TextEncode -> KSampler / EmptyLatent -->
-  <path d="M876 522 L928 554" fill="none" stroke="#ffa726" stroke-width="1.8"/>
-  <path d="M876 544 C904 544, 902 664, 928 664" fill="none" stroke="#81c784" stroke-width="1.6"/>
-  <!-- EmptyLatent -> KSampler -->
-  <path d="M1076 664 C1094 664, 1084 584, 928 584" fill="none" stroke="#f48fb1" stroke-width="1.5" stroke-opacity="0.8"/>
-  <!-- KSampler -> VAEDecode -> SaveAudio -->
-  <path d="M1094 554 L1120 554" fill="none" stroke="#f48fb1" stroke-width="2"/>
-  <path d="M1268 554 C1288 554, 1288 674, 1268 674" fill="none" stroke="#f5a623" stroke-width="2"/>
+  <!-- LoadAudio -> AudioToScore -->
+  <line x1="208" y1="168" x2="236" y2="168" stroke="#f5a623" stroke-width="2.8" marker-end="url(#aAmber)"/>
+  <!-- AudioToScore -> ScoreReport -->
+  <path d="M524 166 C540 166, 540 318, 224 318 C216 318, 216 372, 236 372" fill="none" stroke="#4fc3f7" stroke-width="1.8" stroke-opacity="0.8"/>
+  <!-- AudioToScore -> Extraction Report -->
+  <line x1="380" y1="296" x2="380" y2="334" stroke="none"/>
+  <path d="M208 262 L236 262" fill="none" stroke="#4fc3f7" stroke-width="1.4" stroke-dasharray="4 3" opacity="0.6"/>
+  <!-- Stage 1 -> Stage 2 (abc, plan) -->
+  <path d="M524 166 L584 166 C598 166, 598 286, 586 286" fill="none" stroke="#4fc3f7" stroke-width="2.2" opacity="0.85"/>
+  <!-- Songwriter -> LyricMatcher -->
+  <line x1="760" y1="196" x2="790" y2="196" stroke="#4fc3f7" stroke-width="2.4" marker-end="url(#aCyan)"/>
+  <!-- Songwriter -> AlignScore -->
+  <path d="M760 218 C776 218, 774 364, 790 364" fill="none" stroke="#4fc3f7" stroke-width="2"/>
+  <!-- LyricMatcher -> AlignScore (note flow) -->
+  <path d="M936 294 L936 320" fill="none" stroke="#4fc3f7" stroke-width="1.8" stroke-dasharray="4 3"/>
+  <!-- Stage 2 (AlignScore) -> Stage 3 (ScoreRoll) routed cleanly between boxes -->
+  <path d="M936 492 L936 528 L38 528 L38 642 L44 642" fill="none" stroke="#5eead4" stroke-width="2.6" marker-end="url(#aGreen)"/>
+  <rect x="448" y="516" width="218" height="24" rx="12" fill="#11151d" stroke="#3fb9a0" stroke-width="1.3"/>
+  <text x="557" y="532" fill="#99f6e4" font-size="12" font-weight="700" text-anchor="middle">aligned_abc · plan · lyrics</text>
+
+  <!-- Checkpoint + Seed -> NativeStream (clean orthogonal route clear of labels) -->
+  <path d="M282 940 L504 940 L504 642 L530 642" fill="none" stroke="#b388ff" stroke-width="2"/>
+  <path d="M472 946 L516 946 L516 686 L530 686" fill="none" stroke="#81c784" stroke-width="1.8"/>
+  <!-- ScoreRoll -> NativeStream -->
+  <path d="M472 664 L530 664" fill="none" stroke="#4fc3f7" stroke-width="2.6" marker-end="url(#aCyan)"/>
+  <!-- NativeStream -> SaveAudio -->
+  <path d="M846 680 L876 680" fill="none" stroke="#f5a623" stroke-width="2.8" marker-end="url(#aAmber)"/>
+  <!-- SaveAudio -> CompareScores -->
+  <path d="M976 782 L976 822" fill="none" stroke="#f5a623" stroke-width="2.4" marker-end="url(#aAmber)"/>
+  <!-- NativeStream -> Status -->
+  <path d="M690 806 L690 830" fill="none" stroke="#4fc3f7" stroke-width="1.8"/>
 
   <!-- STAGE 1 NODES -->
   <!-- LoadAudio -->
-  <g transform="translate(38, 108)">
-    <rect width="142" height="92" rx="8" fill="#1e222b" stroke="#3b4252" stroke-width="1.2"/>
-    <rect width="142" height="26" rx="8" fill="#2c3545"/>
-    <rect y="18" width="142" height="8" fill="#2c3545"/>
-    <text x="10" y="17" fill="#f0f6fc" font-size="11.5" font-weight="600">Load Audio</text>
-    <circle cx="142" cy="48" r="5" fill="#f5a623"/>
-    <text x="131" y="52" fill="#d8dee9" font-size="10" text-anchor="end">AUDIO</text>
-    <rect x="10" y="64" width="122" height="18" rx="4" fill="#141820" stroke="#30363d"/>
-    <text x="16" y="76" fill="#8b949e" font-size="9">vocal_take.wav</text>
+  <g transform="translate(44, 120)">
+    <rect width="164" height="106" rx="10" fill="#1e2430" stroke="#475569" stroke-width="1.5"/>
+    <rect width="164" height="32" rx="10" fill="#2c3749"/>
+    <rect y="20" width="164" height="12" fill="#2c3749"/>
+    <text x="12" y="21" fill="#f8fafc" font-size="14" font-weight="700">Load Audio</text>
+    <circle cx="164" cy="48" r="5.5" fill="#f5a623"/>
+    <text x="152" y="53" fill="#e2e8f0" font-size="12.5" text-anchor="end">AUDIO</text>
+    <rect x="12" y="68" width="140" height="26" rx="5" fill="#131720" stroke="#334155"/>
+    <text x="20" y="85" fill="#94a3b8" font-size="12">vocal_take.wav</text>
   </g>
 
-  <!-- AceStudioMidiToScore (bypassed alt) -->
-  <g transform="translate(38, 224)" opacity="0.9">
-    <rect width="166" height="168" rx="8" fill="#1e222b" stroke="#f0883e" stroke-width="1.2" stroke-dasharray="4 3"/>
-    <rect width="166" height="26" rx="8" fill="#3b261c"/>
-    <rect y="18" width="166" height="8" fill="#3b261c"/>
-    <text x="10" y="17" fill="#ffd1ad" font-size="10.5" font-weight="700">MIDI → ABC (Alt, Rust)</text>
-    <text x="10" y="42" fill="#8b949e" font-size="9">midi_path: melody.mid</text>
-    <text x="10" y="56" fill="#8b949e" font-size="9">quantize_grid: 1/16</text>
-    <text x="10" y="70" fill="#8b949e" font-size="9">bpm / key / transpose</text>
-    <circle cx="166" cy="96" r="4.5" fill="#4fc3f7"/><text x="156" y="100" fill="#d8dee9" font-size="9.5" text-anchor="end">abc</text>
-    <circle cx="166" cy="114" r="4.5" fill="#4fc3f7"/><text x="156" y="118" fill="#d8dee9" font-size="9.5" text-anchor="end">plan</text>
-    <circle cx="166" cy="132" r="4.5" fill="#81c784"/><text x="156" y="136" fill="#d8dee9" font-size="9.5" text-anchor="end">seconds</text>
-    <circle cx="166" cy="150" r="4.5" fill="#4fc3f7"/><text x="156" y="154" fill="#d8dee9" font-size="9.5" text-anchor="end">report / notes_json</text>
+  <!-- AceStudioMidiToScore (Alt) -->
+  <g transform="translate(44, 244)">
+    <rect width="164" height="154" rx="10" fill="#1e2430" stroke="#f0883e" stroke-width="1.4" stroke-dasharray="5 3"/>
+    <rect width="164" height="32" rx="10" fill="#3b261c"/>
+    <rect y="20" width="164" height="12" fill="#3b261c"/>
+    <text x="12" y="21" fill="#fed7aa" font-size="13" font-weight="700">MIDI → ABC (Alt)</text>
+    <text x="12" y="54" fill="#cbd5e1" font-size="12">midi_path (.mid)</text>
+    <text x="12" y="74" fill="#94a3b8" font-size="12">quantize: 1/16</text>
+    <circle cx="164" cy="96" r="5" fill="#4fc3f7"/><text x="152" y="101" fill="#e2e8f0" font-size="12" text-anchor="end">abc · plan</text>
+    <circle cx="164" cy="118" r="5" fill="#81c784"/><text x="152" y="123" fill="#e2e8f0" font-size="12" text-anchor="end">seconds</text>
+    <circle cx="164" cy="138" r="5" fill="#4fc3f7"/><text x="152" y="143" fill="#e2e8f0" font-size="12" text-anchor="end">report</text>
   </g>
 
   <!-- AceStudioAudioToScore -->
-  <g transform="translate(224, 108)">
-    <rect width="242" height="196" rx="8" fill="#1e222b" stroke="#f0883e" stroke-width="1.6"/>
-    <rect width="242" height="28" rx="8" fill="#472716"/>
-    <rect y="18" width="242" height="10" fill="#472716"/>
-    <text x="12" y="18" fill="#ffe1c7" font-size="11.5" font-weight="700">Audio to ABC Score (Rust)</text>
-    <!-- Input -->
-    <circle cx="0" cy="48" r="5" fill="#f5a623"/><text x="10" y="52" fill="#e6edf3" font-size="10">audio</text>
-    <!-- Outputs -->
-    <circle cx="242" cy="48" r="5" fill="#4fc3f7"/><text x="232" y="52" fill="#d8dee9" font-size="10" text-anchor="end">abc</text>
-    <circle cx="242" cy="70" r="5" fill="#4fc3f7"/><text x="232" y="74" fill="#d8dee9" font-size="10" text-anchor="end">plan</text>
-    <circle cx="242" cy="92" r="5" fill="#81c784"/><text x="232" y="96" fill="#d8dee9" font-size="10" text-anchor="end">seconds</text>
-    <circle cx="242" cy="114" r="5" fill="#4fc3f7"/><text x="232" y="118" fill="#d8dee9" font-size="10" text-anchor="end">report</text>
-    <circle cx="242" cy="136" r="5" fill="#4fc3f7"/><text x="232" y="140" fill="#d8dee9" font-size="10" text-anchor="end">notes_json</text>
-    <!-- Widgets -->
-    <rect x="10" y="106" width="142" height="18" rx="3" fill="#141820" stroke="#30363d"/><text x="16" y="118" fill="#8b949e" font-size="9">bpm: 0 (auto) · key: auto</text>
-    <rect x="10" y="128" width="142" height="18" rx="3" fill="#141820" stroke="#30363d"/><text x="16" y="140" fill="#8b949e" font-size="9">quantize: 1/16 · min: 80ms</text>
-    <rect x="10" y="150" width="222" height="18" rx="3" fill="#141820" stroke="#30363d"/><text x="16" y="162" fill="#8b949e" font-size="9">voicing: 0.15 · transpose: 0</text>
-    <rect x="10" y="172" width="222" height="18" rx="3" fill="#141820" stroke="#30363d"/><text x="16" y="184" fill="#8b949e" font-size="9">sections: verse,chorus,verse,chorus</text>
+  <g transform="translate(238, 120)">
+    <rect width="286" height="202" rx="10" fill="#1e2430" stroke="#f0883e" stroke-width="1.8"/>
+    <rect width="286" height="34" rx="10" fill="#472716"/>
+    <rect y="22" width="286" height="12" fill="#472716"/>
+    <text x="14" y="22" fill="#ffe1c7" font-size="14.5" font-weight="700">Audio to ABC Score (Rust)</text>
+    <circle cx="0" cy="48" r="5.5" fill="#f5a623"/><text x="12" y="53" fill="#f8fafc" font-size="12.5">audio</text>
+    <circle cx="286" cy="48" r="5.5" fill="#4fc3f7"/><text x="274" y="53" fill="#e2e8f0" font-size="12.5" text-anchor="end">abc</text>
+    <circle cx="286" cy="70" r="5.5" fill="#4fc3f7"/><text x="274" y="75" fill="#e2e8f0" font-size="12.5" text-anchor="end">plan</text>
+    <circle cx="286" cy="92" r="5.5" fill="#81c784"/><text x="274" y="97" fill="#e2e8f0" font-size="12.5" text-anchor="end">seconds</text>
+    <circle cx="286" cy="114" r="5.5" fill="#4fc3f7"/><text x="274" y="119" fill="#e2e8f0" font-size="12.5" text-anchor="end">report</text>
+    <rect x="12" y="128" width="262" height="28" rx="5" fill="#131720" stroke="#334155"/>
+    <text x="20" y="146" fill="#cbd5e1" font-size="12">bpm: 0 (auto) · key: auto</text>
+    <rect x="12" y="162" width="262" height="28" rx="5" fill="#131720" stroke="#334155"/>
+    <text x="20" y="180" fill="#cbd5e1" font-size="12">quantize: 1/16 · min_ms: 80</text>
   </g>
 
   <!-- AceStudioScoreReport -->
-  <g transform="translate(224, 326)">
-    <rect width="242" height="104" rx="8" fill="#1e222b" stroke="#f0883e" stroke-width="1.3"/>
-    <rect width="242" height="26" rx="8" fill="#472716"/>
-    <rect y="18" width="242" height="8" fill="#472716"/>
-    <text x="12" y="17" fill="#ffe1c7" font-size="11" font-weight="700">Score Origin &amp; Structure (Rust)</text>
-    <circle cx="0" cy="44" r="4.5" fill="#4fc3f7"/><text x="10" y="48" fill="#d8dee9" font-size="10">abc</text>
-    <circle cx="0" cy="64" r="4.5" fill="#4fc3f7"/><text x="10" y="68" fill="#d8dee9" font-size="10">plan (opt)</text>
-    <circle cx="242" cy="44" r="4.5" fill="#4fc3f7"/><text x="232" y="48" fill="#d8dee9" font-size="10" text-anchor="end">report</text>
-    <rect x="10" y="76" width="222" height="20" rx="3" fill="#141820" stroke="#30363d"/>
-    <text x="16" y="89" fill="#8b949e" font-size="9">Key, BPM, meter, range &amp; target counts</text>
+  <g transform="translate(238, 336)">
+    <rect width="286" height="106" rx="10" fill="#1e2430" stroke="#f0883e" stroke-width="1.5"/>
+    <rect width="286" height="32" rx="10" fill="#472716"/>
+    <rect y="20" width="286" height="12" fill="#472716"/>
+    <text x="14" y="21" fill="#ffe1c7" font-size="13.5" font-weight="700">Score Origin &amp; Structure</text>
+    <circle cx="0" cy="48" r="5" fill="#4fc3f7"/><text x="12" y="53" fill="#e2e8f0" font-size="12">abc · plan (opt)</text>
+    <circle cx="286" cy="48" r="5" fill="#4fc3f7"/><text x="274" y="53" fill="#e2e8f0" font-size="12" text-anchor="end">report</text>
+    <rect x="12" y="68" width="262" height="26" rx="5" fill="#131720" stroke="#334155"/>
+    <text x="20" y="85" fill="#94a3b8" font-size="12">Key, BPM, meter, phrase targets</text>
   </g>
 
-  <!-- Stage 1 Preview boxes -->
-  <g transform="translate(506, 204)">
-    <rect width="102" height="72" rx="8" fill="#1e222b" stroke="#3b4252" stroke-width="1"/>
-    <rect width="102" height="22" rx="8" fill="#2c3545"/><rect y="14" width="102" height="8" fill="#2c3545"/>
-    <text x="8" y="15" fill="#f0f6fc" font-size="9.5" font-weight="600">Extract Report</text>
-    <text x="8" y="40" fill="#9bc7ff" font-size="8">BPM · Key · %</text>
-    <text x="8" y="54" fill="#8b949e" font-size="8">confidence</text>
+  <!-- Stage 1 Preview strip -->
+  <g transform="translate(44, 418)">
+    <rect width="164" height="76" rx="10" fill="#1e2430" stroke="#475569"/>
+    <rect width="164" height="28" rx="10" fill="#2c3749"/><rect y="18" width="164" height="10" fill="#2c3749"/>
+    <text x="12" y="19" fill="#f8fafc" font-size="12.5" font-weight="700">Extract Report</text>
+    <text x="12" y="52" fill="#93c5fd" font-size="12">BPM · Key · Voiced %</text>
   </g>
-  <g transform="translate(506, 334)">
-    <rect width="102" height="72" rx="8" fill="#1e222b" stroke="#3b4252" stroke-width="1"/>
-    <rect width="102" height="22" rx="8" fill="#2c3545"/><rect y="14" width="102" height="8" fill="#2c3545"/>
-    <text x="8" y="15" fill="#f0f6fc" font-size="9.5" font-weight="600">Score Report</text>
-    <text x="8" y="40" fill="#86efac" font-size="8">Phrase counts</text>
-    <text x="8" y="54" fill="#8b949e" font-size="8">YAML plan</text>
+  <g transform="translate(238, 452)">
+    <rect width="286" height="42" rx="8" fill="#1e2430" stroke="#475569"/>
+    <text x="14" y="26" fill="#86efac" font-size="12.5" font-weight="600">PreviewAny: Score Structure &amp; Targets</text>
   </g>
 
   <!-- STAGE 2 NODES -->
-  <!-- JanRT Songwriter -->
-  <g transform="translate(38, 520)">
-    <rect width="150" height="164" rx="8" fill="#1e222b" stroke="#a371f7" stroke-width="1.3"/>
-    <rect width="150" height="26" rx="8" fill="#32214f"/>
-    <rect y="18" width="150" height="8" fill="#32214f"/>
-    <text x="10" y="17" fill="#e9d5ff" font-size="11" font-weight="700">JanRT Songwriter</text>
-    <circle cx="150" cy="52" r="4.5" fill="#4fc3f7"/><text x="140" y="56" fill="#d8dee9" font-size="9.5" text-anchor="end">caption</text>
-    <circle cx="150" cy="74" r="4.5" fill="#4fc3f7"/><text x="140" y="78" fill="#d8dee9" font-size="9.5" text-anchor="end">lyrics</text>
-    <circle cx="150" cy="96" r="4.5" fill="#81c784"/><text x="140" y="100" fill="#d8dee9" font-size="9.5" text-anchor="end">seconds</text>
-    <rect x="10" y="110" width="130" height="18" rx="3" fill="#141820" stroke="#30363d"/><text x="16" y="122" fill="#8b949e" font-size="8.5">write_with_llm: false</text>
-    <rect x="10" y="132" width="130" height="22" rx="3" fill="#141820" stroke="#30363d"/><text x="16" y="146" fill="#8b949e" font-size="8.5">[Verse] editable boxes</text>
+  <!-- JanRTSongwriter -->
+  <g transform="translate(588, 120)">
+    <rect width="172" height="174" rx="10" fill="#1e2430" stroke="#a78bfa" stroke-width="1.6"/>
+    <rect width="172" height="32" rx="10" fill="#32214f"/>
+    <rect y="20" width="172" height="12" fill="#32214f"/>
+    <text x="12" y="21" fill="#e9d5ff" font-size="13.5" font-weight="700">Songwriter</text>
+    <circle cx="172" cy="54" r="5" fill="#4fc3f7"/><text x="160" y="59" fill="#e2e8f0" font-size="12.5" text-anchor="end">caption</text>
+    <circle cx="172" cy="78" r="5" fill="#4fc3f7"/><text x="160" y="83" fill="#e2e8f0" font-size="12.5" text-anchor="end">lyrics</text>
+    <circle cx="172" cy="102" r="5" fill="#81c784"/><text x="160" y="107" fill="#e2e8f0" font-size="12.5" text-anchor="end">seconds</text>
+    <rect x="12" y="118" width="148" height="24" rx="5" fill="#131720" stroke="#334155"/>
+    <text x="18" y="134" fill="#cbd5e1" font-size="12">Manual / local LLM</text>
+    <text x="14" y="160" fill="#94a3b8" font-size="12">Multilingual lyrics</text>
   </g>
 
   <!-- AceStudioLyricMatcher -->
-  <g transform="translate(224, 514)">
-    <rect width="260" height="176" rx="8" fill="#1e222b" stroke="#f0883e" stroke-width="1.6"/>
-    <rect width="260" height="28" rx="8" fill="#472716"/>
-    <rect y="18" width="260" height="10" fill="#472716"/>
-    <text x="12" y="18" fill="#ffe1c7" font-size="11.5" font-weight="700">Lyric-to-Score Fit Checker (Rust)</text>
-    <circle cx="0" cy="46" r="4.5" fill="#4fc3f7"/><text x="10" y="50" fill="#d8dee9" font-size="10">abc</text>
-    <circle cx="0" cy="68" r="4.5" fill="#4fc3f7"/><text x="10" y="72" fill="#d8dee9" font-size="10">lyrics</text>
-    <circle cx="260" cy="46" r="4.5" fill="#4fc3f7"/><text x="250" y="50" fill="#d8dee9" font-size="9.5" text-anchor="end">report</text>
-    <circle cx="260" cy="68" r="4.5" fill="#4fc3f7"/><text x="250" y="72" fill="#d8dee9" font-size="9.5" text-anchor="end">annotated_lyrics</text>
-    <circle cx="260" cy="90" r="4.5" fill="#81c784"/><text x="250" y="94" fill="#d8dee9" font-size="9.5" text-anchor="end">fit_score</text>
-    <circle cx="260" cy="112" r="4.5" fill="#f472b6"/><text x="250" y="116" fill="#d8dee9" font-size="9.5" text-anchor="end">passed</text>
-    <circle cx="260" cy="134" r="4.5" fill="#4fc3f7"/><text x="250" y="138" fill="#d8dee9" font-size="9.5" text-anchor="end">llm_rewrite_prompt</text>
-    <rect x="10" y="144" width="240" height="22" rx="3" fill="#141820" stroke="#30363d"/>
-    <text x="16" y="158" fill="#8b949e" font-size="9">max_syllable_diff: 0 · allow_melisma: true</text>
+  <g transform="translate(792, 120)">
+    <rect width="284" height="174" rx="10" fill="#1e2430" stroke="#f0883e" stroke-width="1.6"/>
+    <rect width="284" height="32" rx="10" fill="#472716"/>
+    <rect y="20" width="284" height="12" fill="#472716"/>
+    <text x="14" y="21" fill="#ffe1c7" font-size="13.5" font-weight="700">Lyric Fit Checker (Rust)</text>
+    <circle cx="0" cy="54" r="5" fill="#4fc3f7"/><text x="12" y="59" fill="#e2e8f0" font-size="12">abc</text>
+    <circle cx="0" cy="76" r="5" fill="#4fc3f7"/><text x="12" y="81" fill="#e2e8f0" font-size="12">lyrics</text>
+    <circle cx="284" cy="54" r="5" fill="#4fc3f7"/><text x="272" y="59" fill="#e2e8f0" font-size="12" text-anchor="end">report</text>
+    <circle cx="284" cy="76" r="5" fill="#81c784"/><text x="272" y="81" fill="#e2e8f0" font-size="12" text-anchor="end">fit_score (0–100)</text>
+    <circle cx="284" cy="98" r="5" fill="#f472b6"/><text x="272" y="103" fill="#e2e8f0" font-size="12" text-anchor="end">passed</text>
+    <circle cx="284" cy="120" r="5" fill="#4fc3f7"/><text x="272" y="125" fill="#e2e8f0" font-size="12" text-anchor="end">llm_rewrite_prompt</text>
+    <rect x="12" y="136" width="260" height="26" rx="5" fill="#131720" stroke="#334155"/>
+    <text x="20" y="153" fill="#94a3b8" font-size="12">DP align · syllable mismatch flags</text>
   </g>
 
-  <!-- Preview Reports -->
-  <g transform="translate(506, 522)">
-    <rect width="102" height="72" rx="8" fill="#1e222b" stroke="#3b4252" stroke-width="1"/>
-    <rect width="102" height="22" rx="8" fill="#2c3545"/><rect y="14" width="102" height="8" fill="#2c3545"/>
-    <text x="8" y="15" fill="#f0f6fc" font-size="9.5" font-weight="600">Fit Report</text>
-    <text x="8" y="40" fill="#fca5a5" font-size="8">+3 syl flag</text>
-    <text x="8" y="54" fill="#86efac" font-size="8">fit_score</text>
-  </g>
-  <g transform="translate(506, 610)">
-    <rect width="102" height="72" rx="8" fill="#1e222b" stroke="#3b4252" stroke-width="1"/>
-    <rect width="102" height="22" rx="8" fill="#2c3545"/><rect y="14" width="102" height="8" fill="#2c3545"/>
-    <text x="8" y="15" fill="#f0f6fc" font-size="9.5" font-weight="600">Rewrite Prompt</text>
-    <text x="8" y="40" fill="#8b949e" font-size="8">Copy back to</text>
-    <text x="8" y="54" fill="#d8b4fe" font-size="8">Songwriter</text>
-  </g>
-  <line x1="484" y1="560" x2="506" y2="560" stroke="#4fc3f7" stroke-width="1.5"/>
-  <line x1="484" y1="648" x2="506" y2="648" stroke="#4fc3f7" stroke-width="1.5"/>
-
-  <!-- STAGE 3: JanRT Score Roll -->
-  <g transform="translate(666, 100)">
-    <rect width="278" height="296" rx="8" fill="#1e222b" stroke="#a371f7" stroke-width="1.6"/>
-    <rect width="278" height="28" rx="8" fill="#32214f"/>
-    <rect y="18" width="278" height="10" fill="#32214f"/>
-    <text x="12" y="18" fill="#e9d5ff" font-size="11.5" font-weight="700">Score Roll (ACE Music)</text>
-    <circle cx="0" cy="40" r="5" fill="#4fc3f7"/><text x="10" y="44" fill="#d8dee9" font-size="10">abc</text>
-    <circle cx="0" cy="59" r="5" fill="#4fc3f7"/><text x="10" y="63" fill="#d8dee9" font-size="10">lyrics (opt)</text>
-    <circle cx="0" cy="78" r="5" fill="#4fc3f7"/><text x="10" y="82" fill="#d8dee9" font-size="10">plan (opt)</text>
-    <circle cx="278" cy="40" r="5" fill="#4fc3f7"/><text x="268" y="44" fill="#d8dee9" font-size="10" text-anchor="end">abc</text>
-    <circle cx="278" cy="62" r="5" fill="#81c784"/><text x="268" y="66" fill="#d8dee9" font-size="10" text-anchor="end">seconds</text>
-    <circle cx="278" cy="84" r="5" fill="#4fc3f7"/><text x="268" y="88" fill="#d8dee9" font-size="10" text-anchor="end">plan</text>
-    <!-- Mini piano roll illustration -->
-    <rect x="12" y="106" width="254" height="136" rx="6" fill="#0f0e13" stroke="#2d293a"/>
-    <text x="20" y="122" fill="#f5a623" font-size="8.5" font-weight="600">Verse</text>
-    <text x="150" y="122" fill="#8b949e" font-size="8.5" font-weight="600">Chorus</text>
-    <line x1="142" y1="112" x2="142" y2="236" stroke="#2d293a" stroke-width="1"/>
-    <!-- Notes -->
-    <rect x="24" y="176" width="26" height="8" rx="3" fill="#cec6ff"/>
-    <rect x="54" y="164" width="22" height="8" rx="3" fill="#cec6ff"/>
-    <rect x="80" y="154" width="32" height="8" rx="3" fill="#cec6ff"/>
-    <rect x="116" y="148" width="20" height="8" rx="3" fill="#6ee7c4"/>
-    <rect x="150" y="138" width="30" height="8" rx="3" fill="#ffbe76"/>
-    <rect x="184" y="146" width="26" height="8" rx="3" fill="#ffbe76"/>
-    <rect x="214" y="134" width="40" height="8" rx="3" fill="#ffbe76"/>
-    <!-- Lyric pills -->
-    <text x="24" y="228" fill="#a78bfa" font-size="8.5">Walk  right  down  the   bright street  home</text>
-    <!-- Controls -->
-    <rect x="12" y="252" width="254" height="32" rx="5" fill="#141820" stroke="#30363d"/>
-    <text x="22" y="272" fill="#c9d1d9" font-size="9.5">Play · Key −/+ · Tempo −/+ · major/minor · stop=yes</text>
+  <!-- AceStudioAlignScoreToLyrics -->
+  <g transform="translate(792, 320)">
+    <rect width="284" height="172" rx="10" fill="#1e2430" stroke="#3fb9a0" stroke-width="1.9"/>
+    <rect width="284" height="34" rx="10" fill="#114039"/>
+    <rect y="22" width="284" height="12" fill="#114039"/>
+    <text x="14" y="22" fill="#99f6e4" font-size="13.5" font-weight="700">Align Score to Lyrics (Rust)</text>
+    <circle cx="0" cy="54" r="5" fill="#4fc3f7"/><text x="12" y="59" fill="#e2e8f0" font-size="12">abc · lyrics · plan</text>
+    <circle cx="284" cy="54" r="5" fill="#4fc3f7"/><text x="272" y="59" fill="#e2e8f0" font-size="12" text-anchor="end">aligned_abc</text>
+    <circle cx="284" cy="76" r="5" fill="#4fc3f7"/><text x="272" y="81" fill="#e2e8f0" font-size="12" text-anchor="end">plan · w: lyrics</text>
+    <circle cx="284" cy="98" r="5" fill="#81c784"/><text x="272" y="103" fill="#e2e8f0" font-size="12" text-anchor="end">fit_before → after</text>
+    <rect x="12" y="116" width="260" height="44" rx="6" fill="#102421" stroke="#2dd4bf" stroke-opacity="0.6"/>
+    <text x="20" y="135" fill="#ccfbf1" font-size="12" font-weight="600">Splits/expands notes to fit words</text>
+    <text x="20" y="152" fill="#5eead4" font-size="12">Lyrics stay 100% untouched</text>
   </g>
 
-  <!-- STAGE 4: ACE Music V1 Flash -->
-  <g transform="translate(666, 588)">
-    <rect width="180" height="90" rx="8" fill="#1e222b" stroke="#3b4252" stroke-width="1.2"/>
-    <rect width="180" height="24" rx="8" fill="#2c3545"/><rect y="16" width="180" height="8" fill="#2c3545"/>
-    <text x="10" y="16" fill="#f0f6fc" font-size="10.5" font-weight="600">Load Checkpoint</text>
-    <circle cx="180" cy="36" r="4" fill="#b388ff"/><text x="170" y="40" fill="#d8dee9" font-size="8.5" text-anchor="end">MODEL</text>
-    <circle cx="180" cy="54" r="4" fill="#facc15"/><text x="170" y="58" fill="#d8dee9" font-size="8.5" text-anchor="end">CLIP</text>
-    <circle cx="180" cy="72" r="4" fill="#ef5350"/><text x="170" y="76" fill="#d8dee9" font-size="8.5" text-anchor="end">VAE</text>
-    <text x="10" y="78" fill="#8b949e" font-size="7.5">ace_music_v1_flash_int8</text>
+  <!-- Stage 2 Preview boxes -->
+  <g transform="translate(588, 320)">
+    <rect width="172" height="80" rx="10" fill="#1e2430" stroke="#475569"/>
+    <rect width="172" height="28" rx="10" fill="#2c3749"/><rect y="18" width="172" height="10" fill="#2c3749"/>
+    <text x="12" y="19" fill="#f8fafc" font-size="12.5" font-weight="700">Fit &amp; Align Reports</text>
+    <text x="12" y="50" fill="#fca5a5" font-size="12">Flagged syllable diffs</text>
+    <text x="12" y="68" fill="#86efac" font-size="12">Before / After score</text>
+  </g>
+  <g transform="translate(588, 414)">
+    <rect width="172" height="78" rx="10" fill="#1e2430" stroke="#475569"/>
+    <rect width="172" height="28" rx="10" fill="#2c3749"/><rect y="18" width="172" height="10" fill="#2c3749"/>
+    <text x="12" y="19" fill="#f8fafc" font-size="12.5" font-weight="700">Rewrite Prompt</text>
+    <text x="12" y="50" fill="#d8b4fe" font-size="12">Optional LLM loop</text>
+    <text x="12" y="67" fill="#94a3b8" font-size="12">back to Songwriter</text>
   </g>
 
-  <g transform="translate(666, 474)">
-    <rect width="210" height="104" rx="8" fill="#1e222b" stroke="#e65100" stroke-width="1.3"/>
-    <rect width="210" height="24" rx="8" fill="#4f260c"/><rect y="16" width="210" height="8" fill="#4f260c"/>
-    <text x="10" y="16" fill="#fed7aa" font-size="10.5" font-weight="700">TextEncodeAceMusicFlash</text>
-    <circle cx="0" cy="40" r="4" fill="#facc15"/><text x="10" y="44" fill="#d8dee9" font-size="8.5">clip · caption · lyrics</text>
-    <circle cx="0" cy="60" r="4" fill="#81c784"/><text x="10" y="64" fill="#d8dee9" font-size="8.5">duration · seed</text>
-    <circle cx="0" cy="80" r="4" fill="#4fc3f7"/><text x="10" y="84" fill="#d8dee9" font-size="8.5">plan · abc (edited)</text>
-    <circle cx="210" cy="48" r="4.5" fill="#ffa726"/><text x="200" y="52" fill="#d8dee9" font-size="8.5" text-anchor="end">COND</text>
-    <circle cx="210" cy="70" r="4.5" fill="#81c784"/><text x="200" y="74" fill="#d8dee9" font-size="8.5" text-anchor="end">sec</text>
+  <!-- STAGE 3 NODES -->
+  <!-- JanRTScoreRoll -->
+  <g transform="translate(46, 588)">
+    <rect width="426" height="286" rx="12" fill="#1e2430" stroke="#a78bfa" stroke-width="2"/>
+    <rect width="426" height="36" rx="12" fill="#32214f"/>
+    <rect y="22" width="426" height="14" fill="#32214f"/>
+    <text x="16" y="24" fill="#f3e8ff" font-size="15.5" font-weight="700">JanRT Score Roll (Enhanced · Bundled)</text>
+
+    <circle cx="0" cy="54" r="5.5" fill="#4fc3f7"/><text x="14" y="59" fill="#e2e8f0" font-size="12.5">abc</text>
+    <circle cx="0" cy="76" r="5.5" fill="#4fc3f7"/><text x="14" y="81" fill="#e2e8f0" font-size="12.5">lyrics · plan</text>
+    <circle cx="426" cy="54" r="5.5" fill="#4fc3f7"/><text x="412" y="59" fill="#e2e8f0" font-size="12.5" text-anchor="end">abc</text>
+    <circle cx="426" cy="76" r="5.5" fill="#81c784"/><text x="412" y="81" fill="#e2e8f0" font-size="12.5" text-anchor="end">seconds · plan</text>
+
+    <!-- Interactive Piano Roll canvas -->
+    <rect x="14" y="96" width="398" height="134" rx="8" fill="#0e0d14" stroke="#3b3054" stroke-width="1.3"/>
+    <line x1="210" y1="96" x2="210" y2="230" stroke="#3b3054" stroke-width="1.2" stroke-dasharray="4 3"/>
+    <text x="26" y="116" fill="#fbbf24" font-size="12" font-weight="700">Bar 1 (M: 4/4)</text>
+    <text x="224" y="116" fill="#94a3b8" font-size="12" font-weight="700">Bar 2</text>
+    <!-- Box select -->
+    <rect x="100" y="126" width="214" height="62" rx="4" fill="#38bdf8" fill-opacity="0.14" stroke="#38bdf8" stroke-width="1.3" stroke-dasharray="4 3"/>
+    <!-- Notes with left amber / right teal ticks -->
+    <rect x="26" y="164" width="60" height="13" rx="4" fill="#c4b5fd"/>
+    <rect x="108" y="150" width="52" height="13" rx="4" fill="#6ee7b7"/>
+    <rect x="108" y="150" width="5" height="13" rx="1" fill="#fbbf24"/>
+    <rect x="155" y="150" width="5" height="13" rx="1" fill="#2dd4bf"/>
+    <rect x="174" y="138" width="50" height="13" rx="4" fill="#6ee7b7"/>
+    <rect x="242" y="156" width="58" height="13" rx="4" fill="#6ee7b7"/>
+    <rect x="318" y="144" width="76" height="13" rx="4" fill="#fdba74"/>
+    <text x="26" y="214" fill="#c4b5fd" font-size="12" font-weight="600">Drag pitch · L-edge gap · R-edge length · Shift = 1/32</text>
+
+    <!-- Toolbar -->
+    <rect x="14" y="240" width="398" height="34" rx="6" fill="#131720" stroke="#4c1d95"/>
+    <text x="213" y="262" fill="#e9d5ff" font-size="12.5" font-weight="600" text-anchor="middle">Play · Meter −/+ · Key −/+ · Tempo · Close gaps</text>
   </g>
 
-  <g transform="translate(928, 492)">
-    <rect width="166" height="122" rx="8" fill="#1e222b" stroke="#e65100" stroke-width="1.2"/>
-    <rect width="166" height="24" rx="8" fill="#4f260c"/><rect y="16" width="166" height="8" fill="#4f260c"/>
-    <text x="10" y="16" fill="#fed7aa" font-size="10.5" font-weight="700">KSampler</text>
-    <text x="10" y="42" fill="#8b949e" font-size="8.5">steps: 15 · cfg: 1</text>
-    <text x="10" y="56" fill="#8b949e" font-size="8.5">sampler: ab3 / simple</text>
-    <text x="10" y="74" fill="#8b949e" font-size="8">(or YuE2: 32, dpm_2)</text>
-    <circle cx="166" cy="62" r="4.5" fill="#f48fb1"/><text x="156" y="66" fill="#d8dee9" font-size="8.5" text-anchor="end">LATENT</text>
+  <!-- CheckpointLoaderSimple + Seed -->
+  <g transform="translate(46, 892)">
+    <rect width="236" height="114" rx="10" fill="#1e2430" stroke="#475569" stroke-width="1.5"/>
+    <rect width="236" height="30" rx="10" fill="#2c3749"/><rect y="18" width="236" height="12" fill="#2c3749"/>
+    <text x="12" y="20" fill="#f8fafc" font-size="13.5" font-weight="700">Load Checkpoint</text>
+    <circle cx="236" cy="48" r="5" fill="#b388ff"/><text x="224" y="53" fill="#e2e8f0" font-size="12" text-anchor="end">MODEL</text>
+    <circle cx="236" cy="70" r="5" fill="#facc15"/><text x="224" y="75" fill="#e2e8f0" font-size="12" text-anchor="end">CLIP</text>
+    <circle cx="236" cy="92" r="5" fill="#ef5350"/><text x="224" y="97" fill="#e2e8f0" font-size="12" text-anchor="end">VAE</text>
+    <text x="12" y="88" fill="#94a3b8" font-size="12">ace_music_v1_flash</text>
   </g>
 
-  <g transform="translate(928, 624)">
-    <rect width="148" height="58" rx="8" fill="#1e222b" stroke="#3b4252" stroke-width="1.2"/>
-    <rect width="148" height="22" rx="8" fill="#2c3545"/><rect y="14" width="148" height="8" fill="#2c3545"/>
-    <text x="8" y="15" fill="#f0f6fc" font-size="9.5" font-weight="600">Empty ACE Latent</text>
-    <circle cx="148" cy="40" r="4.5" fill="#f48fb1"/><text x="138" y="44" fill="#d8dee9" font-size="8.5" text-anchor="end">LATENT</text>
+  <g transform="translate(302, 892)">
+    <rect width="170" height="114" rx="10" fill="#1e2430" stroke="#475569" stroke-width="1.5"/>
+    <rect width="170" height="30" rx="10" fill="#2c3749"/><rect y="18" width="170" height="12" fill="#2c3749"/>
+    <text x="12" y="20" fill="#f8fafc" font-size="13.5" font-weight="700">Seed Node</text>
+    <circle cx="170" cy="54" r="5" fill="#34d399"/><text x="158" y="59" fill="#e2e8f0" font-size="12" text-anchor="end">seed (INT)</text>
+    <text x="12" y="92" fill="#94a3b8" font-size="12">randomize / fixed</text>
   </g>
 
-  <g transform="translate(1120, 514)">
-    <rect width="148" height="122" rx="8" fill="#1e222b" stroke="#3b4252" stroke-width="1.2"/>
-    <rect width="148" height="24" rx="8" fill="#2c3545"/><rect y="16" width="148" height="8" fill="#2c3545"/>
-    <text x="10" y="16" fill="#f0f6fc" font-size="10.5" font-weight="600">VAEDecodeAudio</text>
-    <text x="10" y="54" fill="#8b949e" font-size="9">samples · vae</text>
-    <text x="10" y="76" fill="#7ee8d0" font-size="9">→ 48 kHz Stereo</text>
-    <circle cx="148" cy="40" r="4.5" fill="#f5a623"/>
+  <!-- STAGE 4 NODES -->
+  <!-- AceStudioNativeStream -->
+  <g transform="translate(534, 588)">
+    <rect width="312" height="218" rx="10" fill="#1e2430" stroke="#3fb9a0" stroke-width="2"/>
+    <rect width="312" height="36" rx="10" fill="#103d33"/>
+    <rect y="22" width="312" height="14" fill="#103d33"/>
+    <text x="14" y="23" fill="#99f6e4" font-size="14.5" font-weight="700">Native Stream Generate</text>
+    <circle cx="0" cy="54" r="5" fill="#b388ff"/><text x="12" y="59" fill="#e2e8f0" font-size="12">model · clip · vae</text>
+    <circle cx="0" cy="76" r="5" fill="#4fc3f7"/><text x="12" y="81" fill="#e2e8f0" font-size="12">caption · lyrics</text>
+    <circle cx="0" cy="98" r="5" fill="#81c784"/><text x="12" y="103" fill="#e2e8f0" font-size="12">duration · seed</text>
+    <circle cx="0" cy="120" r="5" fill="#4fc3f7"/><text x="12" y="125" fill="#e2e8f0" font-size="12">plan · abc (edited)</text>
+    <circle cx="312" cy="58" r="5.5" fill="#f5a623"/><text x="300" y="63" fill="#e2e8f0" font-size="12" text-anchor="end">audio</text>
+    <circle cx="312" cy="82" r="5" fill="#4fc3f7"/><text x="300" y="87" fill="#e2e8f0" font-size="12" text-anchor="end">session_id</text>
+    <circle cx="312" cy="106" r="5" fill="#4fc3f7"/><text x="300" y="111" fill="#e2e8f0" font-size="12" text-anchor="end">status_report</text>
+    <rect x="12" y="142" width="288" height="62" rx="7" fill="#102420" stroke="#34d399" stroke-opacity="0.6"/>
+    <text x="20" y="164" fill="#a7f3d0" font-size="12.5" font-weight="600">In-process live 48 kHz streaming</text>
+    <text x="20" y="184" fill="#cbd5e1" font-size="12">Single checkpoint · zero external app</text>
+    <text x="20" y="198" fill="#5eead4" font-size="12" opacity="0.9">WebAudio player inside ComfyUI</text>
   </g>
 
-  <g transform="translate(1120, 646)">
-    <rect width="148" height="56" rx="8" fill="#1e222b" stroke="#3fb9a0" stroke-width="1.3"/>
-    <rect width="148" height="22" rx="8" fill="#12382f"/><rect y="14" width="148" height="8" fill="#12382f"/>
-    <text x="10" y="15" fill="#7ee8d0" font-size="10" font-weight="700">SaveAudioAdvanced</text>
-    <text x="10" y="42" fill="#8b949e" font-size="8.5">audio/ace_studio.mp3</text>
+  <!-- AceStudioSaveAudio -->
+  <g transform="translate(876, 588)">
+    <rect width="200" height="194" rx="10" fill="#1e2430" stroke="#58a6ff" stroke-width="1.8"/>
+    <rect width="200" height="36" rx="10" fill="#1a3454"/>
+    <rect y="22" width="200" height="14" fill="#1a3454"/>
+    <text x="12" y="23" fill="#bae6fd" font-size="14" font-weight="700">Save Audio Folder</text>
+    <circle cx="0" cy="58" r="5.5" fill="#f5a623"/><text x="12" y="63" fill="#e2e8f0" font-size="12.5">audio</text>
+    <circle cx="200" cy="58" r="5" fill="#4fc3f7"/><text x="188" y="63" fill="#e2e8f0" font-size="12" text-anchor="end">saved_path</text>
+    <circle cx="200" cy="82" r="5.5" fill="#f5a623"/><text x="188" y="87" fill="#e2e8f0" font-size="12" text-anchor="end">audio</text>
+    <rect x="12" y="102" width="176" height="26" rx="5" fill="#131720" stroke="#334155"/>
+    <text x="18" y="119" fill="#cbd5e1" font-size="12">MP3 / WAV / FLAC</text>
+    <rect x="12" y="136" width="176" height="44" rx="5" fill="#131720" stroke="#334155"/>
+    <text x="18" y="155" fill="#94a3b8" font-size="12">Custom folder box</text>
+    <text x="18" y="172" fill="#7dd3fc" font-size="12">allowlist in config</text>
   </g>
+
+  <!-- Stream Status / Saved Path Previews -->
+  <g transform="translate(534, 830)">
+    <rect width="208" height="78" rx="10" fill="#1e2430" stroke="#475569"/>
+    <rect width="208" height="28" rx="10" fill="#2c3749"/><rect y="18" width="208" height="10" fill="#2c3749"/>
+    <text x="12" y="19" fill="#f8fafc" font-size="12.5" font-weight="700">Stream Status &amp; Path</text>
+    <text x="12" y="50" fill="#99f6e4" font-size="12">Chunk timing · device</text>
+    <text x="12" y="67" fill="#94a3b8" font-size="12">Exact saved file path</text>
+  </g>
+
+  <!-- AceStudioCompareScores -->
+  <g transform="translate(762, 822)">
+    <rect width="314" height="184" rx="10" fill="#1e2430" stroke="#34d399" stroke-width="1.9"/>
+    <rect width="314" height="34" rx="10" fill="#123d2b"/>
+    <rect y="22" width="314" height="12" fill="#123d2b"/>
+    <text x="14" y="22" fill="#a7f3d0" font-size="13.5" font-weight="700">Compare Output vs Sample (Rust)</text>
+    <circle cx="0" cy="54" r="5" fill="#4fc3f7"/><text x="12" y="59" fill="#e2e8f0" font-size="12">sample_abc</text>
+    <circle cx="0" cy="76" r="5.5" fill="#f5a623"/><text x="12" y="81" fill="#e2e8f0" font-size="12">generated_audio</text>
+    <circle cx="314" cy="54" r="5" fill="#4fc3f7"/><text x="302" y="59" fill="#e2e8f0" font-size="12" text-anchor="end">compare_report</text>
+    <circle cx="314" cy="76" r="5" fill="#4fc3f7"/><text x="302" y="81" fill="#e2e8f0" font-size="12" text-anchor="end">output_abc</text>
+    <circle cx="314" cy="98" r="5" fill="#81c784"/><text x="302" y="103" fill="#e2e8f0" font-size="12" text-anchor="end">fidelity_score</text>
+    <circle cx="314" cy="120" r="5" fill="#f472b6"/><text x="302" y="125" fill="#e2e8f0" font-size="12" text-anchor="end">passed</text>
+    <rect x="12" y="138" width="290" height="34" rx="6" fill="#0f291e" stroke="#34d399" stroke-opacity="0.6"/>
+    <text x="157" y="160" fill="#a7f3d0" font-size="12" font-weight="600" text-anchor="middle">0–100 Tune Match Report (PreviewAny)</text>
+  </g>
+
+  <!-- Note beneath Stream Status -->
+  <text x="534" y="948" fill="#cbd5e1" font-size="12.5" font-weight="600">Batch option:</text>
+  <text x="534" y="968" fill="#94a3b8" font-size="12">ace_audio_to_score_pipeline.json</text>
+  <text x="534" y="986" fill="#94a3b8" font-size="12">adds optional YuE2 KSampler path.</text>
 
   <!-- Socket Legend -->
-  <g transform="translate(38, 744)">
-    <circle cx="6" cy="0" r="4" fill="#f5a623"/><text x="15" y="4" fill="#8b949e" font-size="10">AUDIO</text>
-    <circle cx="68" cy="0" r="4" fill="#4fc3f7"/><text x="77" y="4" fill="#8b949e" font-size="10">STRING</text>
-    <circle cx="136" cy="0" r="4" fill="#81c784"/><text x="145" y="4" fill="#8b949e" font-size="10">FLOAT</text>
-    <circle cx="198" cy="0" r="4" fill="#f472b6"/><text x="207" y="4" fill="#8b949e" font-size="10">BOOLEAN</text>
-    <circle cx="272" cy="0" r="4" fill="#b388ff"/><text x="281" y="4" fill="#8b949e" font-size="10">MODEL</text>
-    <circle cx="332" cy="0" r="4" fill="#facc15"/><text x="341" y="4" fill="#8b949e" font-size="10">CLIP</text>
-    <circle cx="382" cy="0" r="4" fill="#ef5350"/><text x="391" y="4" fill="#8b949e" font-size="10">VAE</text>
-    <circle cx="430" cy="0" r="4" fill="#ffa726"/><text x="439" y="4" fill="#8b949e" font-size="10">CONDITIONING</text>
-    <circle cx="536" cy="0" r="4" fill="#f48fb1"/><text x="545" y="4" fill="#8b949e" font-size="10">LATENT</text>
+  <g transform="translate(46, 1064)">
+    <text x="0" y="5" fill="#94a3b8" font-size="13" font-weight="700">SOCKETS:</text>
+    <circle cx="96" cy="0" r="5.5" fill="#f5a623"/><text x="108" y="5" fill="#e2e8f0" font-size="13">AUDIO</text>
+    <circle cx="196" cy="0" r="5.5" fill="#4fc3f7"/><text x="208" y="5" fill="#e2e8f0" font-size="13">STRING</text>
+    <circle cx="300" cy="0" r="5.5" fill="#81c784"/><text x="312" y="5" fill="#e2e8f0" font-size="13">FLOAT</text>
+    <circle cx="394" cy="0" r="5.5" fill="#34d399"/><text x="406" y="5" fill="#e2e8f0" font-size="13">INT</text>
+    <circle cx="472" cy="0" r="5.5" fill="#f472b6"/><text x="484" y="5" fill="#e2e8f0" font-size="13">BOOLEAN</text>
+    <circle cx="596" cy="0" r="5.5" fill="#b388ff"/><text x="608" y="5" fill="#e2e8f0" font-size="13">MODEL</text>
+    <circle cx="702" cy="0" r="5.5" fill="#facc15"/><text x="714" y="5" fill="#e2e8f0" font-size="13">CLIP</text>
+    <circle cx="790" cy="0" r="5.5" fill="#ef5350"/><text x="802" y="5" fill="#e2e8f0" font-size="13">VAE</text>
+    <text x="1040" y="5" fill="#7dd3fc" font-size="12.5" font-weight="600" text-anchor="end">Zero external apps required</text>
   </g>
 </svg>

@@ -4,8 +4,8 @@ build-backend = "maturin"
 
 [project]
 name = "comfyui-ace-music-studio"
-version = "0.2.1"
-description = "Audio-to-score, MIDI-to-ABC, IAST/Indic lyric-to-score alignment, native in-process live streaming, and melody-fidelity auditing for ComfyUI and ACE Music V1 Flash (Rust/PyO3 backend)."
+version = "0.2.2"
+description = "Audio-to-score, MIDI-to-ABC, multilingual lyric-to-score alignment, native in-process live streaming, and melody-fidelity auditing for ComfyUI and ACE Music V1 Flash (Rust/PyO3 backend)."
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.10"
@@ -17,7 +17,7 @@ Repository = "https://github.com/babureddy-h/ComfyUI-ACE-Music-Workflow"
 
 [tool.comfy]
 PublisherId = "babureddy"
-DisplayName = "ACE Music Studio (Rust Audio-to-Score & Live Streaming)"
+DisplayName = "ComfyUI-ACE-Music-Workflow"
 Icon = ""
 requires-comfyui = ">=0.49.0"
 

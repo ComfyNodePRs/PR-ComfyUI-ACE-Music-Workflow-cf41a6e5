@@ -1,170 +1,202 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 500" width="1200" height="500" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 900" width="2160" height="1800" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#0d1117"/>
       <stop offset="100%" stop-color="#131926"/>
     </linearGradient>
     <linearGradient id="rustGrad" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#2b1a14"/>
-      <stop offset="100%" stop-color="#1e1412"/>
+      <stop offset="0%" stop-color="#2e1b13"/>
+      <stop offset="100%" stop-color="#1c1312"/>
     </linearGradient>
     <linearGradient id="pyGrad" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#152236"/>
+      <stop offset="0%" stop-color="#16253c"/>
       <stop offset="100%" stop-color="#101826"/>
     </linearGradient>
-    <linearGradient id="janrtGrad" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#211834"/>
-      <stop offset="100%" stop-color="#171126"/>
+    <linearGradient id="purpleGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#24193a"/>
+      <stop offset="100%" stop-color="#161124"/>
     </linearGradient>
     <linearGradient id="aceGrad" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#122922"/>
+      <stop offset="0%" stop-color="#122c24"/>
       <stop offset="100%" stop-color="#0e1e1a"/>
     </linearGradient>
-    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M0,1 L8,5 L0,9 z" fill="#7d8da6"/>
+    <marker id="arrowGray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,1 L8,5 L0,9 z" fill="#8fa0b8"/>
     </marker>
-    <marker id="arrowOrange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <marker id="arrowOrange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,1 L8,5 L0,9 z" fill="#f0883e"/>
     </marker>
-    <marker id="arrowTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <marker id="arrowTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,1 L8,5 L0,9 z" fill="#3fb9a0"/>
     </marker>
-    <marker id="arrowPurple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M0,1 L8,5 L0,9 z" fill="#a371f7"/>
+    <marker id="arrowPurple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,1 L8,5 L0,9 z" fill="#a78bfa"/>
     </marker>
   </defs>
 
   <!-- Background -->
-  <rect width="1200" height="500" rx="16" fill="url(#bg)"/>
-  <rect x="0.5" y="0.5" width="1199" height="499" rx="16" fill="none" stroke="#30363d" stroke-width="1"/>
+  <rect width="1080" height="900" rx="20" fill="url(#bg)"/>
+  <rect x="1.5" y="1.5" width="1077" height="897" rx="19" fill="none" stroke="#30363d" stroke-width="2"/>
 
   <!-- Header -->
-  <text x="40" y="44" fill="#f0f6fc" font-size="22" font-weight="700">ComfyUI ACE Music Studio — System Architecture</text>
-  <text x="40" y="68" fill="#8b949e" font-size="13">Pure-Rust DSP &amp; alignment core (PyO3 abi3) wrapped as thin ComfyUI nodes, plugged upstream of JanRT Score Roll &amp; ACE Music Flash / YuE2</text>
+  <text x="40" y="52" fill="#f8fafc" font-size="27" font-weight="800" letter-spacing="-0.4">ComfyUI-ACE-Music-Workflow — System Architecture</text>
+  <text x="40" y="81" fill="#a8b5c8" font-size="15.5">Pure-Rust DSP &amp; alignment core (PyO3 abi3) bundled with enhanced Score Roll, native streaming &amp; tune audit</text>
 
   <!-- Legend pills -->
-  <rect x="780" y="30" width="90" height="22" rx="11" fill="#2b1a14" stroke="#f0883e" stroke-width="1"/>
-  <circle cx="794" cy="41" r="4" fill="#f0883e"/>
-  <text x="804" y="45" fill="#ffb380" font-size="11" font-weight="600">Rust Core</text>
+  <g transform="translate(40, 100)">
+    <rect x="0" y="0" width="142" height="28" rx="14" fill="#2e1b13" stroke="#f0883e" stroke-width="1.4"/>
+    <circle cx="17" cy="14" r="5" fill="#f0883e"/>
+    <text x="30" y="19" fill="#fed7aa" font-size="13" font-weight="600">Rust Core (.so)</text>
 
-  <rect x="880" y="30" width="102" height="22" rx="11" fill="#152236" stroke="#58a6ff" stroke-width="1"/>
-  <circle cx="894" cy="41" r="4" fill="#58a6ff"/>
-  <text x="904" y="45" fill="#9bc7ff" font-size="11" font-weight="600">ComfyUI Host</text>
+    <rect x="156" y="0" width="152" height="28" rx="14" fill="#16253c" stroke="#58a6ff" stroke-width="1.4"/>
+    <circle cx="173" cy="14" r="5" fill="#58a6ff"/>
+    <text x="186" y="19" fill="#bae6fd" font-size="13" font-weight="600">ComfyUI Native</text>
 
-  <rect x="992" y="30" width="84" height="22" rx="11" fill="#211834" stroke="#a371f7" stroke-width="1"/>
-  <circle cx="1006" cy="41" r="4" fill="#a371f7"/>
-  <text x="1016" y="45" fill="#d2b3ff" font-size="11" font-weight="600">JanRT Pack</text>
+    <rect x="322" y="0" width="212" height="28" rx="14" fill="#24193a" stroke="#a78bfa" stroke-width="1.4"/>
+    <circle cx="339" cy="14" r="5" fill="#a78bfa"/>
+    <text x="352" y="19" fill="#ddd6fe" font-size="13" font-weight="600">Bundled Score Roll (MIT)</text>
 
-  <rect x="1086" y="30" width="82" height="22" rx="11" fill="#122922" stroke="#3fb9a0" stroke-width="1"/>
-  <circle cx="1100" cy="41" r="4" fill="#3fb9a0"/>
-  <text x="1110" y="45" fill="#7ee8d0" font-size="11" font-weight="600">Audio Gen</text>
+    <rect x="548" y="0" width="176" height="28" rx="14" fill="#122c24" stroke="#3fb9a0" stroke-width="1.4"/>
+    <circle cx="565" cy="14" r="5" fill="#3fb9a0"/>
+    <text x="578" y="19" fill="#99f6e4" font-size="13" font-weight="600">Audio Gen &amp; Audit</text>
 
-  <!-- Stage labels -->
-  <text x="120" y="108" fill="#6e7681" font-size="11" font-weight="700" text-anchor="middle" letter-spacing="1.2">1. INPUTS</text>
-  <text x="415" y="108" fill="#f0883e" font-size="11" font-weight="700" text-anchor="middle" letter-spacing="1.2">2. RUST / PyO3 CORE (_ace_music_core)</text>
-  <text x="748" y="108" fill="#a371f7" font-size="11" font-weight="700" text-anchor="middle" letter-spacing="1.2">3. PREVIEW &amp; EDIT LOOP</text>
-  <text x="1040" y="108" fill="#3fb9a0" font-size="11" font-weight="700" text-anchor="middle" letter-spacing="1.2">4. SYNTHESIS</text>
+    <text x="1000" y="19" fill="#7dd3fc" font-size="13" font-weight="700" text-anchor="end">v0.2.2 · 11 Nodes · 1 Pack</text>
+  </g>
 
-  <!-- Column 1: Inputs -->
-  <rect x="36" y="128" width="168" height="78" rx="10" fill="url(#pyGrad)" stroke="#58a6ff" stroke-width="1.2"/>
-  <text x="120" y="156" fill="#f0f6fc" font-size="13" font-weight="600" text-anchor="middle">Load Audio</text>
-  <text x="120" y="175" fill="#8b949e" font-size="11" text-anchor="middle">Vocals / dry melody</text>
-  <text x="120" y="191" fill="#58a6ff" font-size="10" text-anchor="middle">AUDIO [B, C, N]</text>
+  <!-- ROW 1: Stage 1 (Inputs) + Stage 2 (Rust Core) -->
 
-  <rect x="36" y="226" width="168" height="74" rx="10" fill="url(#pyGrad)" stroke="#58a6ff" stroke-width="1.2" stroke-dasharray="4 3"/>
-  <text x="120" y="254" fill="#f0f6fc" font-size="13" font-weight="600" text-anchor="middle">MIDI File (.mid)</text>
-  <text x="120" y="272" fill="#8b949e" font-size="11" text-anchor="middle">Basic Pitch / DAW</text>
-  <text x="120" y="288" fill="#58a6ff" font-size="10" text-anchor="middle">input/ or output/</text>
+  <!-- Stage 1 Container -->
+  <rect x="36" y="148" width="286" height="332" rx="16" fill="#121822" stroke="#58a6ff" stroke-width="1.5" stroke-opacity="0.7"/>
+  <text x="56" y="176" fill="#7dd3fc" font-size="14" font-weight="700" letter-spacing="0.8">1. INPUTS</text>
 
-  <rect x="36" y="346" width="168" height="96" rx="10" fill="url(#janrtGrad)" stroke="#a371f7" stroke-width="1.2"/>
-  <text x="120" y="375" fill="#f0f6fc" font-size="13" font-weight="600" text-anchor="middle">JanRT Songwriter</text>
-  <text x="120" y="394" fill="#8b949e" font-size="11" text-anchor="middle">Editable Caption &amp; Lyrics</text>
-  <text x="120" y="411" fill="#8b949e" font-size="10" text-anchor="middle">Optional local llama.cpp LLM</text>
-  <text x="120" y="428" fill="#d2b3ff" font-size="10" text-anchor="middle">caption · lyrics · seconds</text>
+  <rect x="54" y="192" width="250" height="78" rx="12" fill="url(#pyGrad)" stroke="#58a6ff" stroke-width="1.4"/>
+  <text x="72" y="220" fill="#f8fafc" font-size="16" font-weight="700">Load Audio</text>
+  <text x="72" y="241" fill="#cbd5e1" font-size="13.5">Vocal take / dry melody</text>
+  <text x="72" y="259" fill="#7dd3fc" font-size="12.5" font-weight="600">AUDIO [B, C, N]</text>
 
-  <!-- Rust container -->
-  <rect x="242" y="120" width="346" height="338" rx="14" fill="#171210" stroke="#f0883e" stroke-width="1.2" stroke-opacity="0.7"/>
-  <text x="260" y="142" fill="#ffb380" font-size="11" font-weight="600">Python Wrapper (nodes.py) → FFI → Compiled Rust .abi3.so</text>
+  <rect x="54" y="284" width="250" height="78" rx="12" fill="url(#pyGrad)" stroke="#58a6ff" stroke-width="1.4" stroke-dasharray="5 3"/>
+  <text x="72" y="312" fill="#f8fafc" font-size="16" font-weight="700">MIDI File (.mid)</text>
+  <text x="72" y="333" fill="#cbd5e1" font-size="13.5">Basic Pitch / DAW export</text>
+  <text x="72" y="351" fill="#7dd3fc" font-size="12.5" font-weight="600">input/ or output/ only</text>
 
-  <!-- Rust Box 1: Audio to ABC -->
-  <rect x="260" y="156" width="310" height="72" rx="9" fill="url(#rustGrad)" stroke="#f0883e" stroke-width="1.1"/>
-  <text x="276" y="178" fill="#f0f6fc" font-size="13" font-weight="600">Audio to ABC Score</text>
-  <text x="412" y="178" fill="#f0883e" font-size="10" font-weight="600">audio.rs · abc.rs</text>
-  <text x="276" y="197" fill="#c9d1d9" font-size="11">Resample 16 kHz → YIN F0 → median smooth</text>
-  <text x="276" y="214" fill="#8b949e" font-size="10.5">BPM + Krumhansl-Schmuckler key → L:1/32 ABC + plan</text>
+  <rect x="54" y="376" width="250" height="86" rx="12" fill="url(#purpleGrad)" stroke="#a78bfa" stroke-width="1.4"/>
+  <text x="72" y="404" fill="#f8fafc" font-size="16" font-weight="700">Songwriter (Lyrics)</text>
+  <text x="72" y="425" fill="#cbd5e1" font-size="13.5">Manual text or local LLM</text>
+  <text x="72" y="446" fill="#ddd6fe" font-size="12.5" font-weight="600">caption · lyrics · seconds</text>
 
-  <!-- Rust Box 2: MIDI to ABC -->
-  <rect x="260" y="240" width="310" height="60" rx="9" fill="url(#rustGrad)" stroke="#f0883e" stroke-width="1.1"/>
-  <text x="276" y="262" fill="#f0f6fc" font-size="13" font-weight="600">MIDI File to ABC Score</text>
-  <text x="435" y="262" fill="#f0883e" font-size="10" font-weight="600">midi.rs · abc.rs</text>
-  <text x="276" y="281" fill="#c9d1d9" font-size="11">SMF 0/1 parser (16 MiB cap) → quantized ABC + plan</text>
+  <!-- Connectors Inputs -> Rust Core -->
+  <path d="M304 231 L366 231" fill="none" stroke="#f0883e" stroke-width="2.4" marker-end="url(#arrowOrange)"/>
+  <path d="M304 323 L366 323" fill="none" stroke="#f0883e" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#arrowOrange)"/>
+  <path d="M304 419 L366 419" fill="none" stroke="#a78bfa" stroke-width="2.4" marker-end="url(#arrowPurple)"/>
 
-  <!-- Rust Box 3: Score Report -->
-  <rect x="260" y="312" width="310" height="56" rx="9" fill="url(#rustGrad)" stroke="#f0883e" stroke-width="1.1"/>
-  <text x="276" y="334" fill="#f0f6fc" font-size="13" font-weight="600">Score Origin &amp; Structure Report</text>
-  <text x="498" y="334" fill="#f0883e" font-size="10" font-weight="600">report.rs</text>
-  <text x="276" y="352" fill="#c9d1d9" font-size="11">Key, BPM, pitch range &amp; phrase target counts</text>
+  <!-- Stage 2 Container: Rust Core -->
+  <rect x="370" y="148" width="674" height="332" rx="16" fill="#171210" stroke="#f0883e" stroke-width="1.6" stroke-opacity="0.8"/>
+  <text x="392" y="176" fill="#fdba74" font-size="14" font-weight="700" letter-spacing="0.8">2. RUST / PyO3 CORE (_ace_music_core.abi3.so)</text>
+  <text x="1024" y="176" fill="#c9d1d9" font-size="12.5" text-anchor="end">Python nodes.py → FFI</text>
 
-  <!-- Rust Box 4: Lyric Matcher -->
-  <rect x="260" y="380" width="310" height="64" rx="9" fill="url(#rustGrad)" stroke="#f0883e" stroke-width="1.1"/>
-  <text x="276" y="402" fill="#f0f6fc" font-size="13" font-weight="600">Lyric-to-Score Fit Checker</text>
-  <text x="462" y="402" fill="#f0883e" font-size="10" font-weight="600">lyrics.rs</text>
-  <text x="276" y="420" fill="#c9d1d9" font-size="11">DP line↔phrase align · syllable/stress/density flags</text>
-  <text x="276" y="435" fill="#ffb380" font-size="10">Outputs fit_score (0–100) + llm_rewrite_prompt</text>
+  <!-- Rust 2x3 Grid (310w x 82h, 14px x-gap, 12px y-gap) -->
+  <!-- Row A -->
+  <rect x="390" y="192" width="310" height="82" rx="11" fill="url(#rustGrad)" stroke="#f0883e" stroke-width="1.3"/>
+  <text x="408" y="218" fill="#f8fafc" font-size="16" font-weight="700">Audio to ABC Score</text>
+  <text x="684" y="218" fill="#fdba74" font-size="12.5" font-weight="600" text-anchor="end">audio.rs</text>
+  <text x="408" y="241" fill="#e2e8f0" font-size="13.5">16 kHz → YIN F0 → median smooth</text>
+  <text x="408" y="261" fill="#a8b5c8" font-size="13">BPM + Krumhansl key → L:1/32 ABC</text>
 
-  <!-- Column 3: Preview & Edit -->
-  <rect x="638" y="138" width="220" height="82" rx="10" fill="url(#pyGrad)" stroke="#58a6ff" stroke-width="1.1"/>
-  <text x="748" y="166" fill="#f0f6fc" font-size="13" font-weight="600" text-anchor="middle">Preview as Text</text>
-  <text x="748" y="185" fill="#8b949e" font-size="11" text-anchor="middle">Extraction + Structure</text>
-  <text x="748" y="201" fill="#8b949e" font-size="11" text-anchor="middle">Mismatch Report &amp; Prompt</text>
+  <rect x="714" y="192" width="310" height="82" rx="11" fill="url(#rustGrad)" stroke="#f0883e" stroke-width="1.3"/>
+  <text x="732" y="218" fill="#f8fafc" font-size="16" font-weight="700">MIDI File to ABC Score</text>
+  <text x="1008" y="218" fill="#fdba74" font-size="12.5" font-weight="600" text-anchor="end">midi.rs</text>
+  <text x="732" y="241" fill="#e2e8f0" font-size="13.5">SMF 0/1 parser (16 MiB cap)</text>
+  <text x="732" y="261" fill="#a8b5c8" font-size="13">Quantized ABC + YAML plan + notes</text>
 
-  <rect x="638" y="256" width="220" height="106" rx="10" fill="url(#janrtGrad)" stroke="#a371f7" stroke-width="1.4"/>
-  <text x="748" y="286" fill="#f0f6fc" font-size="14" font-weight="700" text-anchor="middle">JanRT Score Roll</text>
-  <text x="748" y="307" fill="#c9d1d9" font-size="11" text-anchor="middle">Piano preview &amp; lyric lane</text>
-  <text x="748" y="324" fill="#c9d1d9" font-size="11" text-anchor="middle">Edit key · tempo · mode · notes</text>
-  <text x="748" y="343" fill="#d2b3ff" font-size="10" text-anchor="middle">stop_at_this_node gate</text>
+  <!-- Row B -->
+  <rect x="390" y="286" width="310" height="82" rx="11" fill="url(#rustGrad)" stroke="#f0883e" stroke-width="1.3"/>
+  <text x="408" y="312" fill="#f8fafc" font-size="16" font-weight="700">Score Origin &amp; Structure</text>
+  <text x="684" y="312" fill="#fdba74" font-size="12.5" font-weight="600" text-anchor="end">report.rs</text>
+  <text x="408" y="335" fill="#e2e8f0" font-size="13.5">Key, BPM, meter &amp; pitch range</text>
+  <text x="408" y="355" fill="#a8b5c8" font-size="13">Per-phrase target syllable counts</text>
 
-  <rect x="638" y="390" width="220" height="58" rx="10" fill="#161b22" stroke="#f0883e" stroke-width="1" stroke-dasharray="4 3"/>
-  <text x="748" y="416" fill="#ffb380" font-size="12" font-weight="600" text-anchor="middle">Targeted Lyric Rewrite Loop</text>
-  <text x="748" y="434" fill="#8b949e" font-size="10.5" text-anchor="middle">Paste flagged prompt → Songwriter</text>
+  <rect x="714" y="286" width="310" height="82" rx="11" fill="url(#rustGrad)" stroke="#f0883e" stroke-width="1.3"/>
+  <text x="732" y="312" fill="#f8fafc" font-size="16" font-weight="700">Lyric-to-Score Fit Checker</text>
+  <text x="1008" y="312" fill="#fdba74" font-size="12.5" font-weight="600" text-anchor="end">lyrics.rs</text>
+  <text x="732" y="335" fill="#e2e8f0" font-size="13.5">DP line ↔ phrase alignment (0–100)</text>
+  <text x="732" y="355" fill="#fdba74" font-size="13">Multilingual + LLM rewrite prompt</text>
 
-  <!-- Column 4: Audio Synthesis -->
-  <rect x="920" y="160" width="242" height="108" rx="10" fill="url(#aceGrad)" stroke="#3fb9a0" stroke-width="1.4"/>
-  <text x="1041" y="188" fill="#f0f6fc" font-size="14" font-weight="700" text-anchor="middle">ACE Music V1 Flash</text>
-  <text x="1041" y="209" fill="#c9d1d9" font-size="11" text-anchor="middle">TextEncodeAceMusicFlash</text>
-  <text x="1041" y="226" fill="#8b949e" font-size="10.5" text-anchor="middle">KSampler (15 steps, ab3, simple)</text>
-  <text x="1041" y="246" fill="#7ee8d0" font-size="10" text-anchor="middle">Commercial &lt; $500K/yr license</text>
+  <!-- Row C -->
+  <rect x="390" y="380" width="310" height="82" rx="11" fill="url(#rustGrad)" stroke="#3fb9a0" stroke-width="1.6"/>
+  <text x="408" y="406" fill="#f8fafc" font-size="16" font-weight="700">Align Score to Lyrics</text>
+  <text x="684" y="406" fill="#5eead4" font-size="12.5" font-weight="600" text-anchor="end">align.rs</text>
+  <text x="408" y="429" fill="#e2e8f0" font-size="13.5">Expands/adapts ABC notes verbatim</text>
+  <text x="408" y="449" fill="#99f6e4" font-size="13">Never edits words · emits w: lane</text>
 
-  <rect x="920" y="294" width="242" height="84" rx="10" fill="url(#aceGrad)" stroke="#3fb9a0" stroke-width="1.1" stroke-dasharray="5 3"/>
-  <text x="1041" y="320" fill="#f0f6fc" font-size="13" font-weight="600" text-anchor="middle">Optional: YuE2 Renderer</text>
-  <text x="1041" y="339" fill="#c9d1d9" font-size="11" text-anchor="middle">Cleaner vowels (less 8–12 kHz fizz)</text>
-  <text x="1041" y="357" fill="#f0883e" font-size="10" text-anchor="middle">CC-BY-NC-4.0 (non-commercial)</text>
+  <rect x="714" y="380" width="310" height="82" rx="11" fill="url(#rustGrad)" stroke="#34d399" stroke-width="1.6"/>
+  <text x="732" y="406" fill="#f8fafc" font-size="15.5" font-weight="700">Compare vs Sample</text>
+  <text x="1008" y="406" fill="#6ee7b7" font-size="12.5" font-weight="600" text-anchor="end">compare.rs</text>
+  <text x="732" y="429" fill="#e2e8f0" font-size="13.5">Re-transcribes generated audio</text>
+  <text x="732" y="449" fill="#a7f3d0" font-size="13">0–100 key, contour &amp; BPM audit</text>
 
-  <rect x="920" y="400" width="242" height="50" rx="10" fill="url(#pyGrad)" stroke="#58a6ff" stroke-width="1.1"/>
-  <text x="1041" y="423" fill="#f0f6fc" font-size="12.5" font-weight="600" text-anchor="middle">VAEDecodeAudio → Save MP3</text>
-  <text x="1041" y="439" fill="#8b949e" font-size="10" text-anchor="middle">48 kHz stereo · synced to Score Roll</text>
+  <!-- Flow Arrows Band (between Row 1 & Row 2) -->
+  <path d="M545 462 L545 498 L268 498 L268 524" fill="none" stroke="#5eead4" stroke-width="2.4" marker-end="url(#arrowTeal)"/>
+  <rect x="330" y="485" width="166" height="24" rx="12" fill="#0d1117" stroke="#3fb9a0" stroke-width="1.2"/>
+  <text x="413" y="501" fill="#99f6e4" font-size="12.5" font-weight="700" text-anchor="middle">aligned_abc · plan · w:</text>
 
-  <!-- Connections -->
-  <path d="M204 167 L256 184" fill="none" stroke="#f0883e" stroke-width="1.8" marker-end="url(#arrowOrange)"/>
-  <path d="M204 263 L256 268" fill="none" stroke="#f0883e" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arrowOrange)"/>
-  <path d="M204 405 L256 414" fill="none" stroke="#a371f7" stroke-width="1.8" marker-end="url(#arrowPurple)"/>
-  <path d="M204 374 C232 374, 232 374, 260 374 L570 374 C600 374, 608 322, 634 322" fill="none" stroke="#a371f7" stroke-width="1.35" stroke-opacity="0.8" marker-end="url(#arrowPurple)"/>
+  <path d="M876 528 L876 484 L876 466" fill="none" stroke="#34d399" stroke-width="2.2" stroke-dasharray="6 4" marker-end="url(#arrowTeal)"/>
+  <rect x="782" y="485" width="188" height="24" rx="12" fill="#0d1117" stroke="#34d399" stroke-width="1.2"/>
+  <text x="876" y="501" fill="#a7f3d0" font-size="12.5" font-weight="700" text-anchor="middle">generated audio → audit</text>
 
-  <!-- Outputs from Rust core -->
-  <path d="M570 190 L634 172" fill="none" stroke="#7d8da6" stroke-width="1.5" marker-end="url(#arrow)"/>
-  <path d="M570 205 C605 205, 600 286, 634 286" fill="none" stroke="#f0883e" stroke-width="2" marker-end="url(#arrowOrange)"/>
-  <path d="M570 270 C608 270, 602 298, 634 298" fill="none" stroke="#f0883e" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arrowOrange)"/>
-  <path d="M570 340 C604 340, 598 190, 634 190" fill="none" stroke="#7d8da6" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M570 416 L634 416" fill="none" stroke="#f0883e" stroke-width="1.6" marker-end="url(#arrowOrange)"/>
+  <!-- ROW 2: Stage 3 (Enhanced Score Roll) + Stage 4 (Synthesis, Streaming & Saving) -->
 
-  <!-- Rewrite loop back -->
-  <path d="M638 432 C500 478, 280 478, 120 446" fill="none" stroke="#f0883e" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#arrowOrange)"/>
+  <!-- Stage 3 Container -->
+  <rect x="36" y="528" width="466" height="316" rx="16" fill="#1b1428" stroke="#a78bfa" stroke-width="1.8"/>
+  <text x="58" y="556" fill="#ddd6fe" font-size="14" font-weight="700" letter-spacing="0.8">3. ENHANCED SCORE ROLL (BUNDLED)</text>
+  <text x="482" y="556" fill="#a8b5c8" font-size="12.5" text-anchor="end">credit: JanRT MIT</text>
 
-  <!-- Score Roll -> ACE / YuE2 -->
-  <path d="M858 296 C890 296, 886 214, 916 214" fill="none" stroke="#3fb9a0" stroke-width="2.1" marker-end="url(#arrowTeal)"/>
-  <path d="M1041 268 L1041 290" fill="none" stroke="#3fb9a0" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrowTeal)"/>
-  <path d="M1041 378 L1041 396" fill="none" stroke="#3fb9a0" stroke-width="1.8" marker-end="url(#arrowTeal)"/>
+  <!-- Mini piano roll visual -->
+  <rect x="56" y="572" width="426" height="106" rx="10" fill="#0f0e15" stroke="#3b3054" stroke-width="1.3"/>
+  <line x1="268" y1="572" x2="268" y2="678" stroke="#3b3054" stroke-width="1.2" stroke-dasharray="4 3"/>
+  <text x="70" y="592" fill="#fbbf24" font-size="12.5" font-weight="700">Bar 1 (4/4)</text>
+  <text x="282" y="592" fill="#94a3b8" font-size="12.5" font-weight="700">Bar 2</text>
+  <!-- Selection marquee -->
+  <rect x="140" y="598" width="180" height="50" rx="4" fill="#38bdf8" fill-opacity="0.12" stroke="#38bdf8" stroke-width="1.2" stroke-dasharray="4 3"/>
+  <!-- Notes -->
+  <rect x="70" y="632" width="52" height="12" rx="4" fill="#c4b5fd"/>
+  <rect x="146" y="618" width="46" height="12" rx="4" fill="#6ee7b7"/>
+  <rect x="146" y="618" width="4" height="12" rx="1" fill="#fbbf24"/>
+  <rect x="188" y="618" width="4" height="12" rx="1" fill="#2dd4bf"/>
+  <rect x="210" y="606" width="48" height="12" rx="4" fill="#6ee7b7"/>
+  <rect x="278" y="624" width="38" height="12" rx="4" fill="#6ee7b7"/>
+  <rect x="330" y="612" width="60" height="12" rx="4" fill="#fdba74"/>
+  <rect x="400" y="628" width="62" height="12" rx="4" fill="#fdba74"/>
+  <text x="70" y="667" fill="#c4b5fd" font-size="12.5" font-weight="600">Synced lyric lane (w:) preserved across edits</text>
+
+  <!-- Feature bullets inside Stage 3 -->
+  <text x="58" y="704" fill="#f8fafc" font-size="14.5" font-weight="700">• Pitch drag, right-edge duration (1/16, Shift = 1/32)</text>
+  <text x="58" y="730" fill="#f8fafc" font-size="14.5" font-weight="700">• Left-edge gap edit (close rests or insert silence)</text>
+  <text x="58" y="756" fill="#f8fafc" font-size="14.5" font-weight="700">• Box-select + Close gaps · Meter (3/4, 5/8, 7/8…)</text>
+  <text x="58" y="782" fill="#e2e8f0" font-size="13.5">• Key −/+ · Tempo −/+ · major/minor · Double-click reset</text>
+  <rect x="58" y="798" width="422" height="30" rx="8" fill="#2b1f44" stroke="#a78bfa" stroke-width="1"/>
+  <text x="269" y="818" fill="#ddd6fe" font-size="13" font-weight="700" text-anchor="middle">stop_at_this_node gate  ·  Preview → Render</text>
+
+  <!-- Arrow Stage 3 -> Stage 4 -->
+  <path d="M502 686 L544 686" fill="none" stroke="#3fb9a0" stroke-width="2.8" marker-end="url(#arrowTeal)"/>
+
+  <!-- Stage 4 Container -->
+  <rect x="548" y="528" width="496" height="316" rx="16" fill="#0f211c" stroke="#3fb9a0" stroke-width="1.8"/>
+  <text x="570" y="556" fill="#6ee7b7" font-size="14" font-weight="700" letter-spacing="0.8">4. SYNTHESIS, STREAMING &amp; SAVING</text>
+
+  <rect x="568" y="572" width="456" height="86" rx="12" fill="url(#aceGrad)" stroke="#3fb9a0" stroke-width="1.6"/>
+  <text x="588" y="599" fill="#f8fafc" font-size="16.5" font-weight="700">Native Stream Generate (ACE Music Flash)</text>
+  <text x="588" y="622" fill="#e2e8f0" font-size="13.5">In-process live 48 kHz chunks · single checkpoint in RAM</text>
+  <text x="588" y="644" fill="#6ee7b7" font-size="12.5" font-weight="600">No external ACE Music.app · Commercial &lt; $500K/yr</text>
+
+  <rect x="568" y="670" width="456" height="68" rx="12" fill="url(#aceGrad)" stroke="#3fb9a0" stroke-width="1.2" stroke-dasharray="5 3"/>
+  <text x="588" y="696" fill="#f8fafc" font-size="15.5" font-weight="700">Optional: YuE2 Renderer (pipeline workflow)</text>
+  <text x="588" y="719" fill="#fdba74" font-size="13">Cleaner vowels (less 8–12 kHz fizz) · CC-BY-NC-4.0</text>
+
+  <rect x="568" y="750" width="456" height="76" rx="12" fill="url(#pyGrad)" stroke="#58a6ff" stroke-width="1.4"/>
+  <text x="588" y="778" fill="#f8fafc" font-size="16" font-weight="700">Save Audio to Folder (MP3 / WAV / FLAC)</text>
+  <text x="588" y="801" fill="#cbd5e1" font-size="13.5">Custom subfolder or allowlisted path · 48 kHz stereo</text>
+  <text x="588" y="818" fill="#7dd3fc" font-size="12" font-weight="600">Synced with Score Roll "Sound: Song" preview</text>
 
   <!-- Footer -->
-  <text x="40" y="484" fill="#6e7681" font-size="11">Note: Demucs (vocal stem separation) and Basic Pitch / RMVPE (neural transcription) plug cleanly ahead of Stage 2 for full-song inputs.</text>
+  <text x="540" y="878" fill="#94a3b8" font-size="13.5" text-anchor="middle">Tip: For mixed full songs, run Demucs (vocal separation) and Basic Pitch / RMVPE upstream before Stage 1.</text>
 </svg>

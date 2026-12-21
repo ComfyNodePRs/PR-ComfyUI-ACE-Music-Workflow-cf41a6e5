@@ -133,7 +133,7 @@ jobs:
           ls -lh
 
           cat > /tmp/release_notes.md <<NOTES
-          ## ComfyUI ACE Music Studio ${TAG}
+          ## ComfyUI-ACE-Music-Workflow ${TAG}
 
           All-in-one **Python 3.10+ (\`abi3-py310\`)** custom-node bundles for **macOS (Apple Silicon arm64)**, **Linux (x86_64)**, and **Windows (x86_64)** — **enhanced Score Roll is now built directly in** (no separate Score Roll install and no Rust toolchain needed!).
 
@@ -141,7 +141,7 @@ jobs:
           - **11 ComfyUI nodes in one package:** 9 Rust-accelerated \`ACE Music Studio/*\` nodes **plus** our bundled enhanced **Score Roll** & **Render with YuE2** (MIT, derived from \`JanRTstudio/ComfyUI-JanRT-ScoreRoll\` \`v0.2.0\`, see \`THIRD_PARTY_NOTICES.md\`).
           - **Enhanced Score Roll built in:** Meter / Time Signature re-barring, right-edge duration resizing, left-edge gap editing, marquee box-select → \`Close gaps (N)\`, stable source note keys, and duplicate route/extension guards.
           - **Native in-process chunked live streaming** (\`AceStudioNativeStream\`) using the single loaded \`ace_music_v1_flash_int8_convrot.safetensors\` checkpoint — **zero external \`ACE Music.app\` required**.
-          - **Score-to-lyric aligner** (\`AceStudioAlignScoreToLyrics\`) supporting English, **IAST transliterated**, and **Indic Unicode** scripts with ABC \`w:\` output (never modifies your lyrics).
+          - **Score-to-lyric aligner** (\`AceStudioAlignScoreToLyrics\`) with multilingual syllable alignment and ABC \`w:\` output (never modifies your lyrics).
           - **Post-generation tune fidelity comparator** (\`AceStudioCompareScores\`) grading generated audio back against the sample/aligned ABC score.
 
           ### One-Command Install
@@ -155,5 +155,5 @@ jobs:
             gh release upload "$TAG" --clobber *
             gh release edit "$TAG" --notes-file /tmp/release_notes.md
           else
-            gh release create "$TAG" --title "ComfyUI ACE Music Studio $TAG" --notes-file /tmp/release_notes.md *
+            gh release create "$TAG" --title "ComfyUI-ACE-Music-Workflow $TAG" --notes-file /tmp/release_notes.md *
           fi

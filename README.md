@@ -1,27 +1,27 @@
-# ComfyUI ACE Music Studio
+# ComfyUI-ACE-Music-Workflow
 
 [![Rust](https://img.shields.io/badge/backend-Rust%20%2B%20PyO3%200.30-orange?logo=rust)](https://www.rust-lang.org/)
 [![Python](https://img.shields.io/badge/wrapper-Python%203.10%2B%20(abi3)-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![ComfyUI](https://img.shields.io/badge/ComfyUI-v0.49.0%2B-4fc3f7)](https://github.com/comfyanonymous/ComfyUI)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Status](https://img.shields.io/badge/status-live%20verified%20(M5%20Max)-brightgreen)]()
-[![Release](https://img.shields.io/badge/release-v0.2.1%20(macOS%20%7C%20Linux%20%7C%20Windows)-blue)](https://github.com/babureddy-h/ComfyUI-ACE-Music-Workflow/releases/tag/v0.2.1)
+[![Release](https://img.shields.io/badge/release-v0.2.2%20(macOS%20%7C%20Linux%20%7C%20Windows)-blue)](https://github.com/babureddy-h/ComfyUI-ACE-Music-Workflow/releases/tag/v0.2.2)
 
-**Hum a tune, load your lyrics, shape every note and beat, stream it live, and verify the song actually stayed on melody — all inside one self-contained ComfyUI pack.** Stock ACE Music V1 Flash turns text prompts into music in the dark; **ComfyUI ACE Music Studio** puts a fast **Rust (`PyO3` abi3)** analysis engine, an upgraded interactive **Score Roll** piano editor, **in-process live audio streaming**, and **automatic tune-fidelity auditing** right in your hands — with zero external apps and zero duplicate models competing for RAM.
+**Hum a tune, load your lyrics, shape every note and beat, stream it live, and verify the song actually stayed on melody — all inside one self-contained ComfyUI pack.** Stock ACE Music V1 Flash turns text prompts into music in the dark; **ComfyUI-ACE-Music-Workflow** puts a fast **Rust (`PyO3` abi3)** analysis engine, an upgraded interactive **Score Roll** piano editor, **in-process live audio streaming**, and **automatic tune-fidelity auditing** right in your hands — with zero external apps and zero duplicate models competing for RAM.
 
 ---
 
 ## Why Use This Over Stock ACE Music V1 Flash?
 
-![Why ComfyUI ACE Music Studio vs Stock ACE Music V1 Flash](docs/images/benefits-comparison.svg)
+![Why ComfyUI-ACE-Music-Workflow vs Stock ACE Music V1 Flash](docs/images/benefits-comparison.svg)
 
-*One self-contained ComfyUI pack (`v0.2.1`) replacing black-box text-to-music generation with your own melody in, multilingual lyrics aligned verbatim, full interactive Score Roll editing (meter, duration, gaps, box-select `Close gaps`), native in-process live streaming, custom MP3/WAV/FLAC saving, and automatic tune-fidelity auditing.*
+*One self-contained ComfyUI pack (`v0.2.2`) replacing black-box text-to-music generation with your own melody in, multilingual lyrics aligned verbatim, full interactive Score Roll editing (meter, duration, gaps, box-select `Close gaps`), native in-process live streaming, custom MP3/WAV/FLAC saving, and automatic tune-fidelity auditing.*
 
 ---
 
 ## System Architecture
 
-![ComfyUI ACE Music Studio Architecture](docs/images/architecture.svg)
+![ComfyUI-ACE-Music-Workflow Architecture](docs/images/architecture.svg)
 
 Why split Rust and Python?
 - **Rust core (`src/`, compiled to `_ace_music_core.abi3.so`)** handles CPU-intensive DSP, pitch tracking, SMF binary MIDI parsing, ABC quantization/parsing, Krumhansl-Schmuckler key estimation, and dynamic-programming lyric alignment — memory-safe, fast, and free of extra Python DSP dependencies.
@@ -34,7 +34,7 @@ Why split Rust and Python?
 
 ![Node Graph and Wiring Diagram](docs/images/node-structure.svg)
 
-*Vector schematic of the base starter graph [`workflows/ace_audio_to_score_pipeline.json`](workflows/ace_audio_to_score_pipeline.json) (both `ace_audio_to_score_native_stream.json` and `ace_audio_to_score_pipeline.json` now also include **Align ABC Score to Lyrics** between Stages 1/2 → 3 and **Compare Output vs Sample Score** after Stage 4).*
+*High-resolution schematic of [`workflows/ace_audio_to_score_native_stream.json`](workflows/ace_audio_to_score_native_stream.json) showing all 4 stages including **Align ABC Score to Lyrics**, bundled **Enhanced Score Roll**, **Native Stream Generate**, **Save Audio to Folder**, and **Compare Output vs Sample Score** (`ace_audio_to_score_pipeline.json` uses the same front-end with a batch KSampler + optional YuE2 path).*
 
 ---
 
