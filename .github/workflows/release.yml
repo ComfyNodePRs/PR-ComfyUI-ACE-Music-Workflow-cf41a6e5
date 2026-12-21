@@ -81,8 +81,8 @@ jobs:
           TAG="${{ github.event.inputs.tag || github.ref_name }}"
           PKG="comfyui-ace-music-studio-${TAG}-${{ matrix.platform }}"
           mkdir -p "dist/${PKG}"
-          cp __init__.py nodes.py native_stream.py stream_client.py config.example.json README.md LICENSE pyproject.toml Cargo.toml "${{ matrix.dst_ext }}" "dist/${PKG}/"
-          cp -r web workflows patches scripts docs "dist/${PKG}/"
+          cp __init__.py nodes.py native_stream.py stream_client.py config.example.json README.md LICENSE THIRD_PARTY_NOTICES.md pyproject.toml Cargo.toml "${{ matrix.dst_ext }}" "dist/${PKG}/"
+          cp -r scoreroll web workflows patches scripts docs "dist/${PKG}/"
           cd dist
           if [[ "${{ matrix.archive_ext }}" == "zip" ]]; then
             7z a -tzip "${PKG}.zip" "${PKG}" >/dev/null
@@ -132,24 +132,23 @@ jobs:
           sha256sum janrt-scoreroll-v0.2.0-enhanced.patch >> SHA256SUMS.txt
           ls -lh
 
-          cat > /tmp/release_notes.md <<'NOTES'
-          ## ComfyUI ACE Music Studio v0.2.0
+          cat > /tmp/release_notes.md <<NOTES
+          ## ComfyUI ACE Music Studio ${TAG}
 
-          Prebuilt **Python 3.10+ (`abi3-py310`)** custom-node bundles for **macOS (Apple Silicon arm64)**, **Linux (x86_64)**, and **Windows (x86_64)** — no Rust toolchain required to install.
+          All-in-one **Python 3.10+ (\`abi3-py310\`)** custom-node bundles for **macOS (Apple Silicon arm64)**, **Linux (x86_64)**, and **Windows (x86_64)** — **enhanced Score Roll is now built directly in** (no separate Score Roll install and no Rust toolchain needed!).
 
           ### Highlights
-          - **9 ComfyUI nodes** (`ACE Music Studio/*`) backed by compiled Rust (`_ace_music_core`).
-          - **Native in-process chunked live streaming** (`AceStudioNativeStream`) using the single loaded `ace_music_v1_flash_int8_convrot.safetensors` checkpoint — **zero external `ACE Music.app` required**.
-          - **Score-to-lyric aligner** (`AceStudioAlignScoreToLyrics`) supporting English, **IAST transliterated**, and **Indic Unicode** scripts, Carnatic/bhajan `|` phrase splits, note splitting/expansion, melisma control, and ABC `w:` syllable output (never modifies your lyrics).
-          - **Post-generation tune fidelity comparator** (`AceStudioCompareScores`) grading generated audio back against the sample/aligned ABC score.
-          - **Enhanced Score Roll patch** (`janrt-scoreroll-v0.2.0-enhanced.patch`, MIT-attributed against `JanRTstudio/ComfyUI-JanRT-ScoreRoll` `v0.2.0`): adds **Meter / Time Signature** re-barring, **right-edge duration resizing**, **left-edge gap editing**, and **marquee box-select → `Close gaps`**.
+          - **11 ComfyUI nodes in one package:** 9 Rust-accelerated \`ACE Music Studio/*\` nodes **plus** our bundled enhanced **Score Roll** & **Render with YuE2** (MIT, derived from \`JanRTstudio/ComfyUI-JanRT-ScoreRoll\` \`v0.2.0\`, see \`THIRD_PARTY_NOTICES.md\`).
+          - **Enhanced Score Roll built in:** Meter / Time Signature re-barring, right-edge duration resizing, left-edge gap editing, marquee box-select → \`Close gaps (N)\`, stable source note keys, and duplicate route/extension guards.
+          - **Native in-process chunked live streaming** (\`AceStudioNativeStream\`) using the single loaded \`ace_music_v1_flash_int8_convrot.safetensors\` checkpoint — **zero external \`ACE Music.app\` required**.
+          - **Score-to-lyric aligner** (\`AceStudioAlignScoreToLyrics\`) supporting English, **IAST transliterated**, and **Indic Unicode** scripts with ABC \`w:\` output (never modifies your lyrics).
+          - **Post-generation tune fidelity comparator** (\`AceStudioCompareScores\`) grading generated audio back against the sample/aligned ABC score.
 
-          ### Install
-          1. Download the archive for your OS and extract it into `ComfyUI/custom_nodes/comfyui-ace-music-studio/`.
-          2. Optional (recommended): run `./scripts/apply_scoreroll_patch.sh` after installing upstream `ComfyUI-JanRT-ScoreRoll`.
-          3. Restart ComfyUI and load `workflows/ace_audio_to_score_native_stream.json`.
+          ### One-Command Install
+          - **macOS / Linux:** \`curl -fsSL https://raw.githubusercontent.com/babureddy-h/ComfyUI-ACE-Music-Workflow/main/scripts/install.sh | bash\`
+          - **Windows (PowerShell):** \`irm https://raw.githubusercontent.com/babureddy-h/ComfyUI-ACE-Music-Workflow/main/scripts/install.ps1 | iex\`
 
-          See `README.md` for the full novice-friendly guide, Score Roll controls table, and known limitations.
+          Or extract the OS archive below directly into \`ComfyUI/custom_nodes/comfyui-ace-music-studio/\` and restart ComfyUI.
           NOTES
 
           if gh release view "$TAG" >/dev/null 2>&1; then

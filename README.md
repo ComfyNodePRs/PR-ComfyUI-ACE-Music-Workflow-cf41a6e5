@@ -11,8 +11,7 @@
 Turn your own vocal take or MIDI melody into an editable ABC score (`L:1/32`) with a matching YAML plan, **automatically adapt the score to fit your lyrics verbatim** (English, IAST transliterated Sanskrit/Telugu/Hindi, or Indic Unicode scripts), fine-tune pitch, note length, rest gaps, and **time signature / tala** inside the updated **Score Roll**, **stream audio live directly inside ComfyUI** (no external `ACE Music.app` needed), and automatically compare the generated song back against your sample score.
 
 > **Highlights:**
-> - **9 custom ComfyUI nodes** (`ACE Music Studio/*`) backed by compiled Rust (`_ace_music_core.abi3.so`)
-> - **Updated Score Roll Editor** (vs. upstream JanRT `v0.2.0`): adds **Meter / Time Signature** re-barring, **right-edge duration resizing**, **left-edge gap editing**, and **marquee box-select → `Close gaps`** ([apply patch](#install-the-updated-score-roll-editor))
+> - **11 ComfyUI nodes in ONE package** — 9 Rust-accelerated (`_ace_music_core.abi3.so`) nodes **plus** our **enhanced Score Roll & YuE2 renderer bundled directly** (MIT, derived from `JanRTstudio/ComfyUI-JanRT-ScoreRoll` `v0.2.0` — **no separate Score Roll install needed**)
 > - **Native in-process chunked live streaming** using the single loaded `ace_music_v1_flash_int8_convrot.safetensors` checkpoint — zero duplicate models in memory
 
 ---
@@ -53,16 +52,9 @@ This repository includes a clean MIT-attributed patch ([`patches/janrt-scoreroll
 | **Stable note keys after timing edits** | Time-only keys | **Added** — tracks source note keys by `(voice, note_index)` so later pitch, duration, and gap edits never drift |
 | **Reset controls** | Pitch only | **Updated** — double-click resets pitch + duration + gap for that note; **Reset** reverts the entire score |
 
-### Install the Updated Score Roll Editor
+### Enhanced Score Roll Is Built Right In
 
-After installing upstream `ComfyUI-JanRT-ScoreRoll` into `ComfyUI/custom_nodes/ComfyUI-JanRT-ScoreRoll`, run:
-
-```bash
-chmod +x scripts/apply_scoreroll_patch.sh
-./scripts/apply_scoreroll_patch.sh
-```
-
-Then restart ComfyUI and press **Cmd+R** (macOS) or **Ctrl+R** (Windows/Linux). Re-running the script is safe and idempotent.
+Our modified Score Roll (`scoreroll/`, `web/scoreroll.js`, `web/scoreroll_node.js`) is **bundled directly inside this repository** with full MIT attribution ([`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md), [`scoreroll/LICENSE`](scoreroll/LICENSE)), so you do **not** need to install upstream `ComfyUI-JanRT-ScoreRoll` separately. *(If you still have an existing upstream install, duplicate route/extension guards keep ComfyUI clean, and [`scripts/apply_scoreroll_patch.sh`](scripts/apply_scoreroll_patch.sh) remains available if you want to patch it directly.)*
 
 *(Note: Scores containing tuplets, grace notes, broken rhythms, or bracket chords still update `M:` and `timesignature:` cleanly without rewriting barlines.)*
 
@@ -264,9 +256,26 @@ Transcribes the generated audio back to ABC with the Rust YIN engine and compare
   - `ace_music_v1_flash_int8_convrot.safetensors` (6.92 GB) — [Comfy-Org/ACE-Music-V1-Flash](https://huggingface.co/Comfy-Org/ACE-Music-V1-Flash)
   - *(Optional, non-commercial CC-BY-NC-4.0)* `yue2_3b_int8_convrot.safetensors` (3.96 GB) — [Comfy-Org/YuE2](https://huggingface.co/Comfy-Org/YuE2)
 
-### Prebuilt Releases (No Rust Toolchain Needed)
+### One-Command Installer (Recommended — Zero Manual Setup)
 
-Download the prebuilt `abi3-py310` bundle for **macOS (arm64)**, **Linux (x86_64)**, or **Windows (x86_64)** from [Releases](https://github.com/babureddy-h/ComfyUI-ACE-Music-Workflow/releases), extract it into `ComfyUI/custom_nodes/comfyui-ace-music-studio/`, and restart ComfyUI. (Works on Python 3.10–3.14.)
+**Enhanced Score Roll is built directly into this package** — no separate Score Roll install and no Rust compiler needed. The installer downloads the SHA-256-verified prebuilt `abi3-py310` bundle for your OS, adds optional companion `ComfyUI-JanRT-Songwriter` (`v0.2.1`), and copies the starter workflows into `ComfyUI/user/default/workflows/`:
+
+**macOS (Apple Silicon) / Linux (x86_64):**
+```bash
+curl -fsSL https://raw.githubusercontent.com/babureddy-h/ComfyUI-ACE-Music-Workflow/main/scripts/install.sh | bash
+```
+*(Custom ComfyUI path? Pass `COMFY_DIR=/path/to/ComfyUI` before `bash`.)*
+
+**Windows (PowerShell):**
+```powershell
+irm https://raw.githubusercontent.com/babureddy-h/ComfyUI-ACE-Music-Workflow/main/scripts/install.ps1 | iex
+```
+
+### Prebuilt Releases (Manual Install)
+
+Download the prebuilt `abi3-py310` bundle for **macOS (arm64)**, **Linux (x86_64)**, or **Windows (x86_64)** from [Releases](https://github.com/babureddy-h/ComfyUI-ACE-Music-Workflow/releases), extract it into `ComfyUI/custom_nodes/comfyui-ace-music-studio/`, and restart ComfyUI. (Works on Python 3.10–3.14; Score Roll is already inside.)
+
+> **Comfy Registry (`@babureddy`):** Comfy Registry distributes repo source rather than GitHub Release binaries. If installing via ComfyUI Manager, run `./scripts/build_and_link.sh` (requires Rust), or use the one-command installer above for prebuilt zero-build setup.
 
 ### Build, Test & Install (macOS / Linux)
 
