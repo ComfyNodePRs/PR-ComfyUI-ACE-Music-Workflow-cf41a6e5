@@ -34,7 +34,13 @@ Why split Rust and Python?
 
 [![Node Graph and Wiring Structure](docs/images/node-structure.jpg)](docs/images/node-structure.jpg)
 
-*Live full-resolution screenshot (`2000×1191` — click to view full size) of [`workflows/ace_audio_to_score_native_stream.json`](workflows/ace_audio_to_score_native_stream.json) showing all 4 stages including **Align ABC Score to Lyrics**, bundled **Enhanced Score Roll**, **Native Stream Generate**, **Save Audio to Folder**, and **Compare Output vs Sample Score** (`ace_audio_to_score_pipeline.json` uses the same front-end with a batch KSampler + optional YuE2 path). Vector schematic: [`docs/images/node-structure.svg`](docs/images/node-structure.svg).*
+*Live ComfyUI screenshot (`2000×1191` — click to view full size) of [`workflows/ace_audio_to_score_native_stream.json`](workflows/ace_audio_to_score_native_stream.json) showing all 4 stages in the real canvas.*
+
+### Readable Schematic (Zoom-Friendly Vector Diagram)
+
+![Node Graph and Wiring Schematic](docs/images/node-structure.svg)
+
+*High-resolution vector companion (`2240×2200`) mapping the exact node names, sockets, and ComfyUI data types across Stages 1–4, including **Align ABC Score to Lyrics**, bundled **Enhanced Score Roll**, **Native Stream Generate**, **Save Audio to Folder**, and **Compare Output vs Sample Score** (`ace_audio_to_score_pipeline.json` uses the same front-end with a batch KSampler + optional YuE2 path).*
 
 ---
 
