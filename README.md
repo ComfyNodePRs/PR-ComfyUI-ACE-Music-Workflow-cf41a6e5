@@ -1,13 +1,56 @@
-# ComfyUI-ACE-Music-Workflow
+<p align="center">
+  <img src="docs/images/hero-banner.jpg" alt="ComfyUI-ACE-Music-Workflow — 6 steps from vocal or MIDI input to audited song: Input, Extract, Align, Edit, Stream, Audit" width="100%" />
+</p>
 
-[![Rust](https://img.shields.io/badge/backend-Rust%20%2B%20PyO3%200.30-orange?logo=rust)](https://www.rust-lang.org/)
-[![Python](https://img.shields.io/badge/wrapper-Python%203.10%2B%20(abi3)-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![ComfyUI](https://img.shields.io/badge/ComfyUI-v0.49.0%2B-4fc3f7)](https://github.com/comfyanonymous/ComfyUI)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Status](https://img.shields.io/badge/status-live%20verified%20(M5%20Max)-brightgreen)]()
-[![Release](https://img.shields.io/badge/release-v0.2.2%20(macOS%20%7C%20Linux%20%7C%20Windows)-blue)](https://github.com/babureddy-h/ComfyUI-ACE-Music-Workflow/releases/tag/v0.2.2)
+<h1 align="center">ComfyUI-ACE-Music-Workflow</h1>
 
-**Hum a tune, load your lyrics, shape every note and beat, stream it live, and verify the song actually stayed on melody — all inside one self-contained ComfyUI pack.** Stock ACE Music V1 Flash turns text prompts into music in the dark; **ComfyUI-ACE-Music-Workflow** puts a fast **Rust (`PyO3` abi3)** analysis engine, an upgraded interactive **Score Roll** piano editor, **in-process live audio streaming**, and **automatic tune-fidelity auditing** right in your hands — with zero external apps and zero duplicate models competing for RAM.
+<p align="center"><b>Your melody in. Every language aligned. 100% local.</b></p>
+
+<p align="center">
+  A self-contained, Rust-accelerated song workflow for ComfyUI and ACE Music V1 Flash.<br />
+  Extract a score from your vocals or MIDI, align multilingual lyrics verbatim, edit every note, gap, and meter in Score Roll, stream live in-process, and audit tune fidelity — <b>with zero external apps and zero duplicate models competing for RAM.</b>
+</p>
+
+<p align="center">
+  <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/backend-Rust%20%2B%20PyO3%200.30-orange?logo=rust" alt="Rust + PyO3 0.30" /></a>
+  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/wrapper-Python%203.10%2B%20(abi3)-3776AB?logo=python&logoColor=white" alt="Python 3.10+ abi3" /></a>
+  <a href="https://github.com/comfyanonymous/ComfyUI"><img src="https://img.shields.io/badge/ComfyUI-v0.49.0%2B-14b8a6" alt="ComfyUI v0.49.0+" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT" /></a>
+  <img src="https://img.shields.io/badge/status-live%20verified%20(M5%20Max)-brightgreen" alt="Live Verified M5 Max" />
+  <a href="https://github.com/babureddy-h/ComfyUI-ACE-Music-Workflow/releases/tag/v0.2.2"><img src="https://img.shields.io/badge/release-v0.2.2%20(macOS%20%7C%20Linux%20%7C%20Windows)-0ea5e9" alt="Release v0.2.2" /></a>
+</p>
+
+<p align="center">
+  <a href="#quick-start">Quick Start</a> ·
+  <a href="#why-use-this-over-stock-ace-music-v1-flash">Why This Pack</a> ·
+  <a href="#system-architecture">Architecture</a> ·
+  <a href="#node-graph--wiring-structure">Node Graph</a> ·
+  <a href="#enhanced-score-roll-editor-updated-vs-upstream-janrt-v020">Score Roll</a> ·
+  <a href="#node-reference-ace-music-studio">Node Reference</a> ·
+  <a href="#verification-status">Verification</a>
+</p>
+
+<table>
+<tr>
+<td width="33%" valign="top"><h3>🎙️ Melody in, not blind prompts</h3>Start from a vocal recording or <code>.mid</code> file. The Rust <code>PyO3</code> core extracts key, BPM, meter, and an ACE-ready ABC score while keeping your lyrics untouched across scripts worldwide.</td>
+<td width="33%" valign="top"><h3>🎹 Edit every note before render</h3>Enhanced <b>Score Roll</b> is built right in — drag pitch, resize note length (right edge), adjust rest gaps (left edge), box-select <code>Close gaps</code>, and re-bar time signatures before spending a second rendering.</td>
+<td width="33%" valign="top"><h3>📡 Stream live &amp; audit fidelity</h3>Listen to 48 kHz chunks directly inside ComfyUI using one loaded checkpoint (no external app), save MP3/WAV/FLAC to your chosen folder, and get an automatic <b>0–100 Tune Match Report</b>.</td>
+</tr>
+</table>
+
+### ⚡ 60-Second Install
+
+```bash
+# macOS (Apple Silicon) / Linux (x86_64)
+curl -fsSL https://raw.githubusercontent.com/babureddy-h/ComfyUI-ACE-Music-Workflow/main/scripts/install.sh | bash
+```
+
+```powershell
+# Windows (PowerShell)
+irm https://raw.githubusercontent.com/babureddy-h/ComfyUI-ACE-Music-Workflow/main/scripts/install.ps1 | iex
+```
+
+Restart ComfyUI, place `ace_music_v1_flash_int8_convrot.safetensors` in `models/checkpoints/`, open **`ace_audio_to_score_native_stream.json`**, and click **Run**. *(Prebuilt binaries + bundled Score Roll included — no Rust compiler needed. Full options in [Quick Start](#quick-start).)*
 
 ---
 
@@ -256,11 +299,10 @@ Transcribes the generated audio back to ABC with the Rust YIN engine and compare
 ## Quick Start
 
 ### Prerequisites
-- **ComfyUI `v0.49.0+`** (ACE Music V1 Flash core support)
-- **Rust toolchain** (`rustc` / `cargo`) and **Python `3.10+`**
-- Companion custom nodes (for piano-roll preview, editing, and optional LLM rewriting):
-  - [ComfyUI-JanRT-ScoreRoll](https://github.com/JanRTstudio/ComfyUI-JanRT-ScoreRoll) (`v0.2.0`)
-  - [ComfyUI-JanRT-Songwriter](https://github.com/JanRTstudio/ComfyUI-JanRT-Songwriter) (`v0.2.1`)
+- **ComfyUI `v0.49.0+`** (ACE Music V1 Flash core support) and **Python `3.10+`**
+- *(Source builds only)* **Rust toolchain** (`rustc` / `cargo`) — not required when using the one-command installer or prebuilt release archives
+- **Enhanced Score Roll** is **already built in** (no separate `ComfyUI-JanRT-ScoreRoll` install required)
+- *(Optional companion)* [ComfyUI-JanRT-Songwriter](https://github.com/JanRTstudio/ComfyUI-JanRT-Songwriter) (`v0.2.1`) for local LLM lyrics/captions (installed automatically by the one-command script)
 - Model checkpoint in `models/checkpoints/`:
   - `ace_music_v1_flash_int8_convrot.safetensors` (6.92 GB) — [Comfy-Org/ACE-Music-V1-Flash](https://huggingface.co/Comfy-Org/ACE-Music-V1-Flash)
   - *(Optional, non-commercial CC-BY-NC-4.0)* `yue2_3b_int8_convrot.safetensors` (3.96 GB) — [Comfy-Org/YuE2](https://huggingface.co/Comfy-Org/YuE2)
@@ -408,6 +450,7 @@ ComfyUI-ACE-Music-Workflow/
 │   ├── ace_audio_to_score_pipeline.json           # Batch ComfyUI workflow
 │   └── ace_audio_to_score_streaming.json          # Legacy ACE Music.app bridge workflow
 └── docs/images/
+    ├── hero-banner.jpg                            # Top hero banner (6-step workflow overview)
     ├── benefits-comparison.svg                    # Pictorial benefits vs. stock ACE Music
     ├── architecture.svg                           # System architecture diagram
     ├── node-structure.jpg                         # Full-resolution live ComfyUI node graph screenshot
