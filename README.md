@@ -13,25 +13,9 @@
 
 ## Why Use This Over Stock ACE Music V1 Flash?
 
-Stock ACE Music V1 Flash is built for one-shot text-to-music generation. When you want a song to follow **your** melody, **your** lyrics, and **your** rhythm — without guessing or waiting blindly — this workflow closes every gap:
+![Why ComfyUI ACE Music Studio vs Stock ACE Music V1 Flash](docs/images/benefits-comparison.svg)
 
-- **Start from your own melody, not a random prompt** — Feed a dry vocal take or `.mid` file and automatically extract an ACE-ready ABC score (`L:1/32`) with key, BPM, meter, and phrase structure in seconds.
-- **Fit your lyrics without rewriting a single word** — Automatically splits, expands, or cleans up score notes to match **English, IAST transliterated (Sanskrit/Telugu/Hindi), and Indic Unicode** syllable counts verbatim, embeds standard `w:` lyric lines, splits `|` phrase breaks, and skips spoken/stage-direction blocks.
-- **Full hands-on Score Roll editing (built right in)** — Unlike stock ACE Music or even upstream JanRT Score Roll `v0.2.0`, you can change **time signature / tala** (`3/4`, `4/4`, `5/8`, `7/8`, `12/8`, custom `N/D`), resize **note durations**, tighten or insert **rest gaps**, box-select a run of notes and click **`Close gaps`**, flip sections major/minor, transpose keys, shift tempo, and audition on piano before spending GPU time.
-- **Live streaming inside ComfyUI — no extra app or double RAM** — Listen to 48 kHz stereo chunks as they render directly from the single loaded `ace_music_v1_flash_int8_convrot.safetensors` checkpoint. No need to run `ACE Music.app` alongside ComfyUI.
-- **Know immediately whether the generated song actually followed your tune** — After rendering, the comparator transcribes the output back to ABC and scores key shift, pitch-class similarity, melodic contour correlation, interval direction, and tempo against your reference score.
-- **Organize outputs cleanly** — Save auto-numbered `mp3`, `wav`, or `flac` files directly to your chosen folder (with exact path readout and safe allowlisting), keeping Score Roll's **Sound: Song** playback in sync.
-- **One-command, zero-compile setup** — Prebuilt `abi3-py310` binaries for **macOS (arm64)**, **Linux (x86_64)**, and **Windows (x86_64)** (Python 3.10–3.14), with enhanced Score Roll already bundled inside — **11 nodes, 1 install**.
-
-| Capability | Stock ACE Music V1 Flash (ComfyUI) | **ComfyUI ACE Music Studio (`v0.2.1`)** |
-|---|---|---|
-| Input source | Text prompt + lyrics | **Vocal audio, `.mid` file, or text prompt** |
-| Score preview & note editing | None (black-box generation) | **Built-in enhanced Score Roll** (pitch, length, gaps, box-select `Close gaps`, meter/tala, key, tempo, section mode) |
-| Lyric-to-melody alignment | Manual guesswork | **Auto score adaptation** (English + **IAST / Indic Unicode**, keeps lyrics verbatim, emits `w:`) |
-| Mid-generation listening | Batch only (wait until end) | **In-process chunked live streaming** (no external app, single checkpoint) |
-| Save location & format control | Fixed default node | **Custom subfolder / allowlisted path**, `mp3`/`wav`/`flac`, exact path output |
-| Post-generation melody verification | Listen manually | **Automatic Tune Match Report** (`0–100` fidelity score + key/contour/tempo diff) |
-| Installation | Manual node + model setup | **One-command installer** with SHA-256-verified binaries (macOS, Linux, Windows) |
+*One self-contained ComfyUI pack (`v0.2.1`) replacing black-box text-to-music generation with your own melody in, multilingual lyrics aligned verbatim, full interactive Score Roll editing (meter, duration, gaps, box-select `Close gaps`), native in-process live streaming, custom MP3/WAV/FLAC saving, and automatic tune-fidelity auditing.*
 
 ---
 
@@ -226,7 +210,7 @@ As the LM emits music codes (25 tokens/sec), each `chunk_seconds` window (with a
 ### 8. `Align ABC Score to Lyrics (Rust)` — `AceStudioAlignScoreToLyrics`
 **Category:** `ACE Music Studio/lyrics`
 
-Adapts the **ABC score** (never altering your lyrics) to match English, **IAST transliterated**, or **Indic Unicode** syllable counts phrase-by-phrase while preserving melody contour and exact `L:1/32` bar timing. Splits long notes (and stretches ultra-dense phrases past `1/32`), merges tiny stutter notes while honoring optional melisma runs, splits Carnatic/bhajan `|` phrase breaks, skips spoken/unsung sections, and writes standard ABC `w:` syllable lines (ignored cleanly by JanRT Score Roll).
+Adapts the **ABC score** (never altering your lyrics) to match **multilingual** syllable counts (Latin, accented/transliterated, and non-Latin Unicode scripts) phrase-by-phrase while preserving melody contour and exact `L:1/32` bar timing. Splits long notes (and stretches ultra-dense phrases past `1/32`), merges tiny stutter notes while honoring optional melisma runs, splits `|` phrase breaks, skips spoken/unsung sections, and writes standard ABC `w:` syllable lines (ignored cleanly by JanRT Score Roll).
 
 | Direction | Socket | Type | Default / Details |
 |---|---|---|---|
@@ -336,8 +320,8 @@ Restart ComfyUI and load one of the workflows:
 
 ### 3. Stage 2 — Add Lyrics & Auto-Align the Score
 1. In the teal **Stage 2** box (**JanRT Songwriter**):
-   - Paste your **caption** (musical style, instruments, vocal gender/mood, tempo cues — e.g. *warm acoustic bhajan, expressive male vocal, tanpura and soft tabla*).
-   - Paste your **lyrics** using plain section tags like `[Verse 1]`, `[Chorus]`, `[Pallavi]`, `[Charanam]`. Both English and **IAST / Indic Unicode** lyrics (e.g. `Baṇṭu sēva nāku | nīyavayya rāma`) are counted accurately; `|` splits musical phrases and spoken/stage-direction lines are skipped.
+   - Paste your **caption** (musical style, instruments, vocal gender/mood, tempo cues — e.g. *warm acoustic ballad, expressive lead vocal, soft guitar and brushed snare*).
+   - Paste your **lyrics** in **any language** using plain section tags like `[Verse 1]`, `[Chorus]`, `[Bridge]`. Latin, accented/transliterated, and non-Latin Unicode scripts are all supported; `|` splits musical phrases and spoken/stage-direction lines are skipped.
    - Make sure your lyrics cover **all sung sections** detected in Stage 1 so extra phrases aren't collapsed onto one line.
 2. **Lyric-to-Score Fit Checker** reports raw mismatches before adjustment.
 3. **Align ABC Score to Lyrics (Rust)** automatically adapts the **ABC score** — **without changing a single word of your lyrics**:
@@ -355,7 +339,7 @@ Inside the purple **Score Roll** card, press **Play** to audition the piano prev
 | **Make a note longer or shorter** | Drag the note's **right edge** right (longer) or left (shorter); snaps to `1/16`, hold **`Shift`** for `1/32` | Teal right-edge tick + `0.50s → 0.75s (+4u)` ghost bar |
 | **Shrink, remove, or add a gap before a note** | Drag the note's **left edge** left (shrink/close rest down to flush `0`, even across multi-bar `z32` rests) or right (add/widen silence); hold **`Shift`** for `1/32` | Amber left-edge tick + `Gap 0.50s → 0.00s (flush)` preview |
 | **Remove all gaps between several notes** | Drag a **rectangle** over empty space around 2+ notes, then click **`Close gaps (N)`** in the toolbar (`Esc` cancels selection) | Lavender outline around selected notes |
-| **Change time signature / tala** | Use the **Meter** dropdown (`2/4`, `3/4`, `4/4`, `5/4`, `6/4`, `7/4`, `3/8`, `5/8`, `6/8`, `7/8`, `9/8`, `10/8`, `12/8`, or **Custom…**) or `− / +` buttons | Amber meter readout, instant grid redraw, re-barred ABC + synced `plan` `timesignature:` |
+| **Change time signature / meter** | Use the **Meter** dropdown (`2/4`, `3/4`, `4/4`, `5/4`, `6/4`, `7/4`, `3/8`, `5/8`, `6/8`, `7/8`, `9/8`, `10/8`, `12/8`, or **Custom…**) or `− / +` buttons | Amber meter readout, instant grid redraw, re-barred ABC + synced `plan` `timesignature:` |
 | **Transpose whole song** | Click **Key `−` / `+`** (semitones) | Amber `Ab → Bb` readout |
 | **Change tempo** | Click **Tempo `−` / `+`** (±5 BPM; updates `plan` too) | Amber BPM readout |
 | **Flip a section major ↔ minor** | Click a section pill below the canvas | Colored section button |
@@ -400,7 +384,7 @@ ComfyUI-ACE-Music-Workflow/
 │   ├── audio.rs                                   # YIN F0 pitch tracker, note seg, BPM & key
 │   ├── midi.rs                                    # Bounds-checked SMF 0/1 MIDI parser
 │   ├── abc.rs                                     # L:1/32 ABC writer/parser & YAML plan emitter
-│   ├── lyrics.rs                                  # English + IAST/Indic syllables, `|` split, DP fit
+│   ├── lyrics.rs                                  # Multilingual syllables, `|` split, DP fit
 │   ├── align.rs                                   # ABC score splitter/expander/merger + `w:` writer
 │   ├── compare.rs                                 # Sample-vs-output melody fidelity comparator
 │   └── report.rs                                  # Reports & JSON note serializer
@@ -418,6 +402,7 @@ ComfyUI-ACE-Music-Workflow/
 │   ├── ace_audio_to_score_pipeline.json           # Batch ComfyUI workflow
 │   └── ace_audio_to_score_streaming.json          # Legacy ACE Music.app bridge workflow
 └── docs/images/
+    ├── benefits-comparison.svg                    # Pictorial benefits vs. stock ACE Music
     ├── architecture.svg                           # System architecture diagram
     └── node-structure.svg                         # Node graph & wiring schematic
 ```
@@ -428,10 +413,10 @@ ComfyUI-ACE-Music-Workflow/
 
 | Check | Status |
 |---|---|
-| Rust unit tests (`cargo test --no-default-features`) | **11 / 11 passed** (DSP, MIDI, ABC, IAST lyrics, align/expand, compare) |
+| Rust unit tests (`cargo test --no-default-features`) | **11 / 11 passed** (DSP, MIDI, ABC, multilingual lyrics, align/expand, compare) |
 | Release PyO3 extension (`rustc 1.100.1`, `pyo3 0.30.1`, macOS arm64) | Built cleanly (`_ace_music_core.abi3.so`) |
 | Python test suites (`test_python_bridge.py`, `test_native_stream.py`, `test_stream_client.py`) | **All passed** |
-| ComfyUI `v0.49.0` node registration | **9 / 9 nodes registered live** |
+| ComfyUI `v0.49.0` node registration | **11 / 11 nodes registered live** (9 core + bundled Score Roll & YuE2) |
 | Live native in-process streaming (M5 Max MPS, no `ACE Music.app`) | **Verified** — 10s cold (`39.72s`), 10s warm (`32.60s`), 16s 4-chunk (`34.18s`), `/ace_studio/native_pcm` HTTP `200` |
 | Live `AlignScoreToLyrics` + `CompareScores` execution | **Verified** (`4.78s`, `STRONG MATCH 92.1/100` self-check; real full-mix audit `61.7/100 PARTIAL MATCH`) |
 | Enhanced Score Roll patch (`test_plan.py`, meter/re-bar, duration, gaps, `jsc` syntax, live `/janrt/scoreroll/apply`) | **Verified** (`4/4 → 7/8` ties + `w:`, `5.0s → 2.5s` gap collapse, HTTP `200`) |
@@ -440,9 +425,9 @@ ComfyUI-ACE-Music-Workflow/
 
 ## Current Limitations & Roadmap
 
-- **Monophonic extraction (`audio.rs`):** YIN tracks a single dominant pitch line. Full mixed songs drop voiced frames (e.g. ~26% on dense orchestral/bhajan mixes); isolate vocals with **Demucs** first (planned: optional **SheetSage2** integration in Stage 1).
+- **Monophonic extraction (`audio.rs`):** YIN tracks a single dominant pitch line. Full mixed songs drop voiced frames (e.g. ~26% on dense full-band mixes); isolate vocals with **Demucs** first (planned: optional **SheetSage2** integration in Stage 1).
 - **Token speed on Apple Silicon MPS:** ACE Music Flash generates ~15.5 tokens/sec (`25` tokens = 1s of audio), so streaming lets you hear chunk 1 while later chunks generate, though wall time is still slower than real time.
-- **English lexical stress (`lyrics.rs`):** Uses vowel-group rules + exception table for English (planned: offline **CMUdict**); IAST and Indic Unicode scripts already count aksharas/long vowels directly.
+- **Syllable counting (`lyrics.rs`):** Uses vowel-group rules + a compact exception table for Latin/transliterated lyrics and cluster/character grouping for Unicode scripts worldwide (planned: optional offline pronunciation dictionary for finer stress accuracy).
 - **Score Roll re-barring:** Runs cleanly on monophonic scores; polyphonic scores with chords, tuplets, or grace notes still update `M:` and `timesignature:` without rewriting existing barlines.
 - **Optional YuE2 workflow:** Add `workflows/ace_audio_to_score_yue2.json` mirroring the ACE graph with `JanRTRenderWithYuE2` (non-commercial license).
 
