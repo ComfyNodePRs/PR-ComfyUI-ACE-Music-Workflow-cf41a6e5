@@ -5,14 +5,33 @@
 [![ComfyUI](https://img.shields.io/badge/ComfyUI-v0.49.0%2B-4fc3f7)](https://github.com/comfyanonymous/ComfyUI)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Status](https://img.shields.io/badge/status-live%20verified%20(M5%20Max)-brightgreen)]()
+[![Release](https://img.shields.io/badge/release-v0.2.1%20(macOS%20%7C%20Linux%20%7C%20Windows)-blue)](https://github.com/babureddy-h/ComfyUI-ACE-Music-Workflow/releases/tag/v0.2.1)
 
-**Audio-to-score, MIDI-to-ABC, Unicode/IAST lyric-to-score alignment, native in-process streaming, and melody-fidelity auditing for [ComfyUI](https://github.com/comfyanonymous/ComfyUI) and ACE Music V1 Flash** — powered by a zero-DSP-dependency **Rust (`PyO3` abi3)** core with a thin **Python** node wrapper, plus an **updated Score Roll editor patch** over upstream [ComfyUI-JanRT-ScoreRoll](https://github.com/JanRTstudio/ComfyUI-JanRT-ScoreRoll) `v0.2.0`.
+**Hum a tune, load your lyrics, shape every note and beat, stream it live, and verify the song actually stayed on melody — all inside one self-contained ComfyUI pack.** Stock ACE Music V1 Flash turns text prompts into music in the dark; **ComfyUI ACE Music Studio** puts a fast **Rust (`PyO3` abi3)** analysis engine, an upgraded interactive **Score Roll** piano editor, **in-process live audio streaming**, and **automatic tune-fidelity auditing** right in your hands — with zero external apps and zero duplicate models competing for RAM.
 
-Turn your own vocal take or MIDI melody into an editable ABC score (`L:1/32`) with a matching YAML plan, **automatically adapt the score to fit your lyrics verbatim** (English, IAST transliterated Sanskrit/Telugu/Hindi, or Indic Unicode scripts), fine-tune pitch, note length, rest gaps, and **time signature / tala** inside the updated **Score Roll**, **stream audio live directly inside ComfyUI** (no external `ACE Music.app` needed), and automatically compare the generated song back against your sample score.
+---
 
-> **Highlights:**
-> - **11 ComfyUI nodes in ONE package** — 9 Rust-accelerated (`_ace_music_core.abi3.so`) nodes **plus** our **enhanced Score Roll & YuE2 renderer bundled directly** (MIT, derived from `JanRTstudio/ComfyUI-JanRT-ScoreRoll` `v0.2.0` — **no separate Score Roll install needed**)
-> - **Native in-process chunked live streaming** using the single loaded `ace_music_v1_flash_int8_convrot.safetensors` checkpoint — zero duplicate models in memory
+## Why Use This Over Stock ACE Music V1 Flash?
+
+Stock ACE Music V1 Flash is built for one-shot text-to-music generation. When you want a song to follow **your** melody, **your** lyrics, and **your** rhythm — without guessing or waiting blindly — this workflow closes every gap:
+
+- **Start from your own melody, not a random prompt** — Feed a dry vocal take or `.mid` file and automatically extract an ACE-ready ABC score (`L:1/32`) with key, BPM, meter, and phrase structure in seconds.
+- **Fit your lyrics without rewriting a single word** — Automatically splits, expands, or cleans up score notes to match **English, IAST transliterated (Sanskrit/Telugu/Hindi), and Indic Unicode** syllable counts verbatim, embeds standard `w:` lyric lines, splits `|` phrase breaks, and skips spoken/stage-direction blocks.
+- **Full hands-on Score Roll editing (built right in)** — Unlike stock ACE Music or even upstream JanRT Score Roll `v0.2.0`, you can change **time signature / tala** (`3/4`, `4/4`, `5/8`, `7/8`, `12/8`, custom `N/D`), resize **note durations**, tighten or insert **rest gaps**, box-select a run of notes and click **`Close gaps`**, flip sections major/minor, transpose keys, shift tempo, and audition on piano before spending GPU time.
+- **Live streaming inside ComfyUI — no extra app or double RAM** — Listen to 48 kHz stereo chunks as they render directly from the single loaded `ace_music_v1_flash_int8_convrot.safetensors` checkpoint. No need to run `ACE Music.app` alongside ComfyUI.
+- **Know immediately whether the generated song actually followed your tune** — After rendering, the comparator transcribes the output back to ABC and scores key shift, pitch-class similarity, melodic contour correlation, interval direction, and tempo against your reference score.
+- **Organize outputs cleanly** — Save auto-numbered `mp3`, `wav`, or `flac` files directly to your chosen folder (with exact path readout and safe allowlisting), keeping Score Roll's **Sound: Song** playback in sync.
+- **One-command, zero-compile setup** — Prebuilt `abi3-py310` binaries for **macOS (arm64)**, **Linux (x86_64)**, and **Windows (x86_64)** (Python 3.10–3.14), with enhanced Score Roll already bundled inside — **11 nodes, 1 install**.
+
+| Capability | Stock ACE Music V1 Flash (ComfyUI) | **ComfyUI ACE Music Studio (`v0.2.1`)** |
+|---|---|---|
+| Input source | Text prompt + lyrics | **Vocal audio, `.mid` file, or text prompt** |
+| Score preview & note editing | None (black-box generation) | **Built-in enhanced Score Roll** (pitch, length, gaps, box-select `Close gaps`, meter/tala, key, tempo, section mode) |
+| Lyric-to-melody alignment | Manual guesswork | **Auto score adaptation** (English + **IAST / Indic Unicode**, keeps lyrics verbatim, emits `w:`) |
+| Mid-generation listening | Batch only (wait until end) | **In-process chunked live streaming** (no external app, single checkpoint) |
+| Save location & format control | Fixed default node | **Custom subfolder / allowlisted path**, `mp3`/`wav`/`flac`, exact path output |
+| Post-generation melody verification | Listen manually | **Automatic Tune Match Report** (`0–100` fidelity score + key/contour/tempo diff) |
+| Installation | Manual node + model setup | **One-command installer** with SHA-256-verified binaries (macOS, Linux, Windows) |
 
 ---
 
